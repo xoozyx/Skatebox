@@ -61,7 +61,7 @@ function fit(){const dpr=devicePixelRatio||1,fr=document.getElementById('frame')
  aw=Math.min(innerWidth-24,1400),ah=innerHeight-rest-36,k=Math.max(1,Math.floor(Math.min(aw*dpr/256,ah*dpr/166))); // 256x166 = game window + the 8 px frame on every side
  cv.style.width=(240*k/dpr)+'px';cv.style.height=(150*k/dpr)+'px';fr.style.borderWidth=(8*k/dpr)+'px';document.documentElement.style.backgroundSize=(24*k/dpr)+'px'}
 const W=240,H=150,HY=138,FL=108,G=330,DP=30;
-let R=44,CX1=80,CX2=160,YC=FL-R,DECK=YC-6,LO=CX1-R,HI=CX2+R,VMAX=232,lvi=0; // ramp geometry: changed by setLevel()
+let R=44,CX1=80,CX2=160,YC=FL-R,DECK=YC-6,LO=CX1-R,HI=CX2+R,VMAX=262,lvi=0; // ramp geometry: changed by setLevel()
 const PD='#071821',PG='#42463f',PL='#a9bb9c',PW='#e0f8cf';
 const cl=(v,a,b)=>Math.max(a,Math.min(b,v));
 const keys={u:0,n:0,l:0,r:0,w:0,a:0,d:0,p:0,s:0};
@@ -92,7 +92,7 @@ function startStall(p,g50){
 // can he get up to the coping? (energy check: climb height vs his speed)
 function stallOK(p){const hh=p.y-(DECK-3);if(hh<=0)return true;
  if(!p.air&&!(p.x<120?p.v<0:p.v>0))return false;
- const sp=p.air?Math.max(0,-p.vy):Math.abs(p.v);return sp*sp>=2*(p.air?G*.9:G)*hh}
+ const sp=p.air?Math.max(0,-p.vy):Math.abs(p.v);return sp*sp>=2*(p.air?G*.85:G)*hh}
 function upd(dt){const p=P;
  if(state=='title'||state=='menu')return;
  p.zv+=((p.z-p.zp)/Math.max(dt,.001)-p.zv)*.3;p.zp=p.z; // how fast he is moving toward the back/front of the ramp
@@ -141,7 +141,7 @@ function upd(dt){const p=P;
    Object.assign(p,{air:1,vx:p.v/n2*.12,vy:p.v*s2/n2,spin:0,spinOn:0,flip:0,flipOn:0,gt:0,at:0,done:[],lean:0,lx:0,lc:0});
   }
  }else{
-  p.hv*=1-2*dt;p.at+=dt;p.vy+=G*.9*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;
+  p.hv*=1-2*dt;p.at+=dt;p.vy+=G*.85*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;
   if(p.x<LO+1||p.x>HI-1){p.x=cl(p.x,LO+1,HI-1);p.vx=0}
   
   
@@ -160,7 +160,7 @@ function upd(dt){const p=P;
   if(p.vy>0&&p.y>=surf(p.x)){
    const s=slope(p.x),n=Math.hypot(1,s);p.air=0;p.y=surf(p.x);p.v=(p.vx+p.vy*s)/n;
    if(p.flipOn||p.spinOn||p.grab>.5||p.doom){
-    p.bail=1;p.bt=0;p.v*=.4;p.spin=p.flip=0;p.spinOn=p.flipOn=0;p.grab=0;p.gt=0;p.done=[];p.doom=0;pop={t:0,s:'WIPEOUT!'};
+    p.bail=1;p.bt=0;p.v*=.4;p.spin=p.flip=0;p.spinOn=p.flipOn=0;p.grab=0;p.gt=0;p.done=[];p.doom=0;p.back=0;pop={t:0,s:'WIPEOUT!'};
    }else{
     const d=p.done.slice();if(p.gt>.3){const k=p.gk||0;d.push([['INDY','MELON','NOSE','TAIL'][k],Math.floor(p.gt*[250,300,300,300][k])])}
     if(d.length){const pts=d.reduce((a,b)=>a+b[1],0)*d.length;score+=pts;pop={t:0,s:d.map(x=>x[0]).join('+')+' +'+pts}}
@@ -216,7 +216,9 @@ function pose(K,t,f,oy){let [A,cx,cy,lean]=kf(K,t);if(oy!==undefined)cy=oy;const
 
 /* ---------- static background (4-shade palette) ---------- */
 const bg=document.createElement('canvas');bg.width=W;bg.height=H;
-const LB=document.createElement('canvas'),RL=document.createElement('canvas');LB.width=RL.width=W;LB.height=RL.height=H; // the level is drawn in two layers: background scene, then the ramp
+const PM=12,WL=W+2*PM; // side margin of the parallax layers (they slide sideways a few pixels)
+const LF=document.createElement('canvas'),LM=document.createElement('canvas'),LN=document.createElement('canvas'),AM=document.createElement('canvas'),RL=document.createElement('canvas');
+LF.width=LM.width=LN.width=WL;AM.width=RL.width=W;LF.height=LM.height=LN.height=AM.height=RL.height=H; // layers, back to front: far, ambient (clouds/mist), mid, near, ramp
 const EXT=[{},{}]; // optional hand-made PNG layers (assets/levels/), see README
 const FONT="8px 'Press Start 2P',monospace";
 function rc(c,col,x,y,w,h){c.fillStyle=col;c.fillRect(x,y,w,h)}
@@ -233,16 +235,18 @@ function vp(c,x,y,w,h){rc(c,PD,x-1,y,w+2,h);rc(c,PL,x,y,w,h);rc(c,PW,x,y,1,h);rc
 function flange(c,x,y,w,h,v){if(v){rc(c,PD,x-2,y,w+4,4);rc(c,PG,x-1,y+1,w+2,2);rc(c,PW,x-1,y+1,w+2,1)}else{rc(c,PD,x,y-2,4,h+4);rc(c,PG,x+1,y-1,2,h+2);rc(c,PW,x+1,y-1,1,h+2)}}
 function valve(c,x,y){rc(c,PD,x-4,y-4,9,9);rc(c,PL,x-3,y-3,7,7);rc(c,PD,x-2,y-2,5,5);rc(c,PL,x,y-3,1,7);rc(c,PL,x-3,y,7,1);rc(c,PW,x,y,1,1)}
 function drip(c,x,y,n){for(let i=0;i<n;i++)rc(c,PW,x,y+i*3,1,i==n-1?2:1)}
-function sewerScene(c){
+function sewerScene(lc,AMc){
+ lc.forEach(x=>{x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,WL,H);x.setTransform(1,0,0,1,PM,0)});AMc.clearRect(0,0,W,H);
+ let c=lc[0]; // far: the brick wall
  rc(c,PG,0,0,W,HY);
  for(let y=0,r=0;y<HY;y+=6,r++){rc(c,PD,0,y,W,1);for(let x=(r&1)*6-6;x<W;x+=12){rc(c,PD,x,y,1,6);if(((x*7+y*13)>>2)%5==0)dth(c,x+1,y+1,10,4,PL)}}
  dth(c,0,0,W,10,PD);dth(c,0,10,W,5,PD);dth(c,0,0,24,HY,PD);dth(c,W-24,0,24,HY,PD);
- // the arched tunnel mouth: receding rings, a far light, and something watching from the dark
+ c=lc[1]; // mid: the arched tunnel mouth, receding rings, a far light, and something watching from the dark
  for(let y=40;y<=94;y++)for(let x=70;x<=170;x++){const d=Math.hypot(x-120,y-94);
   if(d>46&&d<=49)rc(c,PL,x,y,1,1);else if(d>44&&d<=46)rc(c,PD,x,y,1,1);
   else if(d<=44){let col=PD;if(d%9<1.4&&((x+y)&1))col=PG;if(d<9)col=((x+y)&1)?PL:PW;if(d<5)col=PW;rc(c,col,x,y,1,1)}}
  rc(c,PW,110,64,2,2);rc(c,PW,114,64,2,2);rc(c,PW,128,70,2,2);rc(c,PW,132,70,2,2);
- // pipes
+ c=lc[2];c.font=FONT;c.textBaseline='top';c.textAlign='center'; // near: pipes, valves, drips, lamps, graffiti
  hp(c,0,16,W,8);[30,90,150,210].forEach(x=>flange(c,x,16,4,8,0));
  vp(c,38,24,6,40);flange(c,38,36,6,0,1);valve(c,41,50);
  vp(c,196,24,6,40);flange(c,196,40,6,0,1);valve(c,199,52);
@@ -253,6 +257,7 @@ function sewerScene(c){
  [92,148].forEach(x=>{dth(c,x-6,24,13,13,PW);rc(c,PD,x-3,27,7,7);rc(c,PW,x-2,28,5,5);rc(c,PD,x,28,1,5);rc(c,PD,x-2,30,5,1)}); // caged lamps
  c.font=FONT;c.textBaseline='top';c.textAlign='center';c.fillStyle=PW;c.fillText('COWABUNGA',120,5);
  for(let r=0;r<12;r++)rc(c,PL,210,38+r,Math.max(1,13-r),1);rc(c,PW,210,36,14,2);rc(c,PD,213,41,2,2);rc(c,PD,217,42,2,2);rc(c,PD,214,45,2,2); // pizza slice graffiti
+ [[14,70,60,9],[108,52,50,7],[168,80,56,9],[58,42,40,6],[196,56,36,6]].forEach(([x,y,w,h])=>{for(let yy=0;yy<h;yy++)for(let xx=0;xx<w;xx++){const dx=(xx-w/2)/(w/2),dy=(yy-h/2)/(h/2);if(dx*dx+dy*dy<=1&&((xx+yy)&1))rc(AMc,PW,x+xx,y+yy,1,1)}}); // drifting mist
 }
 function sewerDeck(c){
  [12,228].forEach((x,i)=>{vp(c,x-3,DECK-44,6,50);flange(c,x-3,DECK-24,6,0,1);flange(c,x-3,DECK+2,6,0,1);if(i==0)valve(c,x,DECK-34)});
@@ -260,14 +265,17 @@ function sewerDeck(c){
  const px=HI+6,py=DECK+2;rc(c,PD,px,py,13,10);rc(c,PW,px+1,py+1,11,8);rc(c,PL,px+3,py+2,7,6);rc(c,PD,px+4,py+3,1,1);rc(c,PD,px+7,py+4,1,1);rc(c,PD,px+5,py+6,1,1); // pizza box
 }
 function build(){
- let c=LB.getContext('2d');c.clearRect(0,0,W,H);c.imageSmoothingEnabled=false;const D2=DP/2;
+ const D2=DP/2,lc=[LF,LM,LN].map(cv=>{const x=cv.getContext('2d');x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,WL,H);x.imageSmoothingEnabled=false;x.setTransform(1,0,0,1,PM,0);return x}),AMc=AM.getContext('2d');
+ AMc.clearRect(0,0,W,H);AMc.imageSmoothingEnabled=false;
+ let c=lc[0]; // far layer: sky, sun, distant skyline
  rc(c,PW,0,0,W,HY);rc(c,PL,0,0,W,26);dth(c,0,26,W,4,PL);dth(c,0,30,W,3,PL);
- cloud(c,16,8);cloud(c,190,5);cloud(c,120,14);cloud(c,226,18);
+ cloud(AMc,16,8);cloud(AMc,190,5);cloud(AMc,120,14);cloud(AMc,218,18);
  for(let x=0,i=0;x<W;i++){const w=6+(i*7)%7,h=5+(i*13)%13;rc(c,PL,x,80-h,w,h);for(let j=2;j<h-1;j+=3)if((i+j)%3)rc(c,PW,x+2,80-h+j,1,1);x+=w}
  // sun, birds, water tower
  for(let y=-8;y<=8;y++)for(let x=-8;x<=8;x++){const d=Math.hypot(x,y);if(d<=6||(d<=8&&((x+y)&1)))rc(c,PW,208+x,26+y,1,1)}
- [[70,20],[80,15],[92,22],[150,10],[158,14]].forEach(([x,y])=>{rc(c,PD,x,y,1,1);rc(c,PD,x+1,y+1,1,1);rc(c,PD,x+2,y,1,1);rc(c,PD,x+3,y+1,1,1);rc(c,PD,x+4,y,1,1)});
+ [[70,20],[80,15],[92,22],[150,10],[158,14]].forEach(([x,y])=>{rc(AMc,PD,x,y,1,1);rc(AMc,PD,x+1,y+1,1,1);rc(AMc,PD,x+2,y,1,1);rc(AMc,PD,x+3,y+1,1,1);rc(AMc,PD,x+4,y,1,1)});
  rc(c,PL,214,60,10,7);rc(c,PG,214,60,10,1);dth(c,215,62,8,3,PG);rc(c,PL,216,67,1,12);rc(c,PL,221,67,1,12);
+ c=lc[1]; // mid layer: hill and the sign
  c.save();c.beginPath();[[40,82],[60,56],[92,42],[130,36],[165,42],[200,54],[228,70],[228,92],[40,92]].forEach((q,i)=>i?c.lineTo(...q):c.moveTo(...q));
  c.fillStyle=PG;c.fill();c.clip();
  dth(c,40,36,50,56,PL);dth(c,170,36,60,56,PD);dth(c,120,66,70,26,PD);
@@ -275,6 +283,7 @@ function build(){
  c.restore();
  c.font=FONT;c.textBaseline='top';c.textAlign='center';c.fillStyle=PD;c.fillText('HOLLYWOOD',121,50);c.fillStyle=PW;c.fillText('HOLLYWOOD',120,49);
  palm(c,58,86,20);palm(c,188,86,18);
+ c=lc[2];c.font=FONT;c.textBaseline='top';c.textAlign='center'; // near layer: lamps, crowd, fence, banners, bunting
  [46,194].forEach(x=>{dth(c,x-7,53,16,6,PW);rc(c,PD,x,52,2,44);rc(c,PD,x-4,50,10,3);rc(c,PW,x-3,51,8,1)}); // street lamps
  if(lvi==0){ // big ramp: stadium light towers and a crowd on the bleachers
   [24,216].forEach(x=>{dth(c,x-9,4,20,14,PW);rc(c,PD,x,14,2,82);rc(c,PD,x-6,8,14,8);rc(c,PW,x-5,9,12,6);for(let i=0;i<4;i++)rc(c,PD,x-4+i*3,10,1,4)});
@@ -288,7 +297,7 @@ function build(){
  [[44,26,'SK8',0],[84,22,'OK',1],[116,26,'RAD',0],[150,22,'AIR',1],[176,26,'CAL',0]].forEach(([x,w,t,d])=>{
   rc(c,PD,x-1,77,w+2,13);rc(c,d?PG:PW,x,78,w,11);c.fillStyle=d?PW:PD;c.fillText(t,x+w/2+1,80)});
  for(let x=46;x<=194;x+=6){const k=(x-46)/6|0,y=62+Math.round(Math.sin((x-46)/148*Math.PI)*5);rc(c,PD,x,y,6,1);rc(c,k%2?PW:PL,x+1,y+1,3,2);rc(c,PD,x+2,y+3,1,1)} // bunting
- if(lvi==1)sewerScene(c);
+ if(lvi==1)sewerScene(lc,AMc);
  // ---- from here on: the ramp layer (transparent where there is no ramp) ----
  c=RL.getContext('2d');c.clearRect(0,0,W,H);c.imageSmoothingEnabled=false;
  // front face of the ramp: crate lattice
@@ -316,12 +325,18 @@ function build(){
   rc(c,PD,x,y0,4,y1-y0);rc(c,PW,x+1,y0,1,y1-y0);rc(c,PL,x+2,y0,1,y1-y0);
   for(let y=y0+4;y<y1;y+=8)rc(c,PD,x,y,4,1);
   rc(c,PD,x,y1,4,3);rc(c,PG,x+1,y1+1,2,1)});
-if(lvi==0){palm(c,12,DECK+8,34);palm(c,228,DECK+8,30)}else sewerDeck(c)
- const o=bg.getContext('2d');o.clearRect(0,0,W,H);o.drawImage(EXT[lvi].background||LB,0,0);o.drawImage(EXT[lvi].ramp||RL,0,0)
+if(lvi==0){palm(c,12,DECK+8,34);palm(c,228,DECK+8,30)}else sewerDeck(c);
+ // hand-made PNG layers (assets/levels/) replace the drawn ones; the side margins repeat the edge columns
+ [[LF,'far'],[LM,'mid'],[LN,'near']].forEach(([cv,nm])=>{const x=cv.getContext('2d');x.setTransform(1,0,0,1,0,0);
+  if(EXT[lvi][nm]){x.clearRect(0,0,WL,H);x.drawImage(EXT[lvi][nm],PM,0)}
+  const t=document.createElement('canvas');t.width=2;t.height=H;const tx=t.getContext('2d');tx.drawImage(cv,PM,0,1,H,0,0,1,H);tx.drawImage(cv,PM+W-1,0,1,H,1,0,1,H);
+  x.drawImage(t,0,0,1,H,0,0,PM,H);x.drawImage(t,1,0,1,H,PM+W,0,PM,H)});
+ if(EXT[lvi].ambient){AMc.clearRect(0,0,W,H);AMc.drawImage(EXT[lvi].ambient,0,0)}
+ const o=bg.getContext('2d');o.clearRect(0,0,W,H);o.drawImage(EXT[lvi].ramp||RL,0,0) // bg now holds just the ramp
 }
 build();if(document.fonts)document.fonts.load(FONT).then(build);
-// hand-made art: PNG files in assets/levels/ (big_background.png, big_ramp.png, sewer_background.png, sewer_ramp.png) replace the built-in drawing
-['big','sewer'].forEach((nm,i)=>['background','ramp'].forEach(kind=>{const im=new Image();im.onload=()=>{EXT[i][kind]=im;if(lvi==i)build()};im.src='assets/levels/'+nm+'_'+kind+'.png'}));
+// hand-made art: PNG files in assets/levels/ (big_far.png, big_ambient.png, big_mid.png, big_near.png, big_ramp.png and the same for sewer_) replace the built-in drawing
+['big','sewer'].forEach((nm,i)=>['far','ambient','mid','near','ramp'].forEach(kind=>{const im=new Image();im.onload=()=>{EXT[i][kind]=im;if(lvi==i)build()};im.src='assets/levels/'+nm+'_'+kind+'.png'}));
 
 /* ---------- drawing ---------- */
 // balance meter over the skater during a rock stall: marker to the ramp end = ride in, to the other end = fall
@@ -393,9 +408,20 @@ function skater(){
  g.restore();
 }
 function T(s,x,y,col,al){g.fillStyle=PD;g.textAlign=al||'left';g.fillText(s,x+1,y+1);g.fillStyle=col;g.fillText(s,x,y)}
+let cam=0; // vertical camera offset (px) used while he is high in the air
+function camUpdate(){const p=P,top=p.y+(p.z-.5)*DP-32,t=(state=='play'&&p.air)?cl(8-top,0,60):0;cam+=(t-cam)*.2;if(t==0&&cam<.4)cam=0}
+// parallax (vertical only): the farther a layer is, the less it moves when the camera follows him up
+function drawBackground(cy){
+ const put=(cv,ky)=>g.drawImage(cv,-PM,Math.round(cy*ky));
+ g.fillStyle=lvi==1?PD:PL;g.fillRect(0,0,W,cy+2); // sky (or tunnel dark) above the picture when the view follows him up
+ put(LF,.5);
+ const a=(((-tt*(lvi==1?5:3))%W)+W)%W,ay=Math.round(cy*.5); // clouds / mist drift slowly by themselves and wrap around
+ g.drawImage(AM,Math.round(a)-W,ay);g.drawImage(AM,Math.round(a),ay);
+ put(LM,.72);put(LN,.88)}
 function draw(){
+ camUpdate();const cy=Math.round(cam);drawBackground(cy);g.save();g.translate(0,cy);
  g.drawImage(bg,0,0);
- shadow();skater();meter();
+ shadow();skater();meter();g.restore();
  g.font=FONT;g.textBaseline='top';
  g.fillStyle=PD;g.fillRect(0,HY,W,12);
  if(state!='title'){g.fillStyle=PW;g.textAlign='left';g.fillText('SCORE '+String(score).padStart(5,'0'),4,HY+2);
@@ -455,7 +481,7 @@ function menu(){
  if((tt*2|0)%2==0)T('SPACE / ESC: BACK',120,112,PW,'center');
 }
 /* ---------- level select ---------- */
-const LEVELS=[['BIG RAMP',44,80,160,232],['SEWER',22,79,161,175]]; // name, radius, flat start, flat end, top speed
+const LEVELS=[['BIG RAMP',44,80,160,262],['SEWER',22,79,161,200]]; // name, radius, flat start, flat end, top speed
 let lv=0;
 function setLevel(i){lv=lvi=i;const L=LEVELS[i];R=L[1];CX1=L[2];CX2=L[3];VMAX=L[4];YC=FL-R;DECK=YC-6;LO=CX1-R;HI=CX2+R;build();reset()}
 try{const sv=+localStorage.getItem('rampLevel');if(sv>0&&sv<LEVELS.length)setLevel(sv)}catch(e){}

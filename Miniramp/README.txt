@@ -24,23 +24,35 @@ QUICK CONTROLS
   coping = stall / grind / slide
 
 EDITING THE LEVEL ART (assets/levels/)  -  levels: BIG RAMP and SEWER (the half-size ramp)
-  Each level is two PNG layers, both 240x138 pixels (the game screen above the score bar).
-  The game draws them in this order: background -> ramp -> skater -> score bar.
+  Each level is five PNG layers, all 240x138 pixels (the game screen above the score bar).
+  Back to front, the game draws:  far -> ambient -> mid -> near -> ramp -> skater -> score bar
 
-    big_background.png   sewer_background.png   the scene behind the ramp (beach: sky, hill, fence, crowd; sewer: brick tunnel, pipes, ooze)
-    big_ramp.png         sewer_ramp.png         the ramp itself: deck, riding surface, front face,
-                                               coping pipes, props. Transparent where there is no ramp.
+    big_far.png      sewer_far.png       distant scenery (beach: sky, sun, skyline; sewer: the brick wall)
+    big_ambient.png  sewer_ambient.png   clouds + birds / mist. It drifts sideways slowly and wraps around
+                                         (so keep its left and right edges empty, or matching)
+    big_mid.png      sewer_mid.png       middle distance (beach: the hill and sign; sewer: the tunnel mouth)
+    big_near.png     sewer_near.png      close scenery (beach: lamps, crowd, fence, banners, bunting;
+                                         sewer: pipes, valves, lamps, graffiti). Transparent where empty.
+    big_ramp.png     sewer_ramp.png      the ramp itself: deck, riding surface, front face, coping pipes, props.
+                                         Transparent where there is no ramp.
 
-  Edit any of them in your pixel editor and save over the file (keep the name and 240x138 size).
+  PARALLAX (vertical only): when the view follows him up in a big air, the far / mid / near layers move
+  50% / 72% / 88% as much as the ramp, so the scenery looks deeper. Nothing moves sideways when he rides
+  left/right. Only the ambient layer drifts sideways by itself, slowly, and wraps around (so keep its left
+  and right edges empty, or matching). The ramp always moves with him.
+  Above the picture the game fills with the top colour of the far layer (sky) while the view is up in the
+  air, so keep the top rows of the far layer a plain colour.
+
+  Edit any file in your pixel editor and save over it (keep the name and the 240x138 size).
   Reload index.html (Ctrl+F5) and the game uses your picture instead of the built-in drawing.
-  Delete a file to go back to the built-in drawing for that layer. Each file is optional.
+  Delete a file to go back to the built-in drawing for that layer. Every file is optional.
 
   Reference files (the game does not load these):
     big_guide.png  sewer_guide.png     transparent overlays for your editor. Magenta = the line his
-                                      wheels ride on, yellow dots = front/back edge of the riding
-                                      surface (depth), cyan crosses = the coping points where stalls
-                                      and grinds happen, orange ticks = where he launches off the lip.
-    big_full_preview.png  sewer_full_preview.png    both layers together, as the game shows them.
+                                       wheels ride on, yellow dots = front/back edge of the riding
+                                       surface (depth), cyan crosses = the coping points where stalls
+                                       and grinds happen, orange ticks = where he launches off the lip.
+    big_full_preview.png  sewer_full_preview.png    all layers together at rest (no skater).
 
   IMPORTANT: the shape of the ramp is also in the game's physics. You can repaint everything
   (colours, textures, decks, pipes, scenery) but if you move the riding curve or the coping the
