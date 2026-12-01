@@ -96,8 +96,10 @@ const PFILES={ride_front_h:'Player_ride_front_horizontal.png',ride_front_v:'Play
  push_front_h:'Player_push_front_horizontal.png',push_front_v:'Player_push_front_vertical.png',push_back_h:'Player_push_back_horizontal.png',push_back_v:'Player_push_back_vertical.png',
  walk_front:'Player_walk_front.png',walk_back:'Player_walk_back.png'};
 const PK=Object.keys(PFILES);
+const hashBuf=b=>{const a=new Uint8Array(b);let h=2166136261;for(let i=0;i<a.length;i++){h^=a[i];h=Math.imul(h,16777619)}return h>>>0},LHASH={};
+const layerImg=n=>fetch('assets/'+n,{cache:'no-cache'}).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(buf=>new Promise((res,rej)=>{LHASH[n]=hashBuf(buf);const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=URL.createObjectURL(new Blob([buf],{type:'image/png'}))})).catch(()=>asset(n)); // layer PNGs are always re-checked with the server; opened from a file the embedded copy is used
 const LVK=['background','skate','walk','block','other','lights'],LVP='levels/hub/Level_hub_'; // the hub's layer images in assets/levels/hub/
-Promise.all([asset('Level_indoor_skatepark.png'),asset('Obstacles_kicker.png'),asset('Obstacles_ledge.png'),load('assets/Rail.png',null),asset('Obstacles_quarterpipe.png'),...PK.map(k=>asset(PFILES[k])),asset('Car_01.png'),...LVK.map(k=>asset(LVP+k+'.png'))])
+Promise.all([asset('Level_indoor_skatepark.png'),asset('Obstacles_kicker.png'),asset('Obstacles_ledge.png'),load('assets/Rail.png',null),asset('Obstacles_quarterpipe.png'),...PK.map(k=>asset(PFILES[k])),asset('Car_01.png'),...LVK.map(k=>layerImg(LVP+k+'.png'))])
  .then(a=>{const PL={};PK.forEach((k,i)=>PL[k]=a[5+i]);const LV={};LVK.forEach((k,i)=>LV[k]=a[6+PK.length+i]);start(a[0],a[1],a[2],a[3],a[4],PL,a[5+PK.length],LV)});
 
 function start(bg,kk,ledgeImg,railImg,qpImg,PL,carImg,hubLV){
@@ -241,8 +243,7 @@ function loadLocation(id,sp){
  if(NET.on)netEnter(id);
  if(P){const s=sp||L.spawn;blocked.clear();for(const n of held)blocked.add(n);held.length=0;keys.grab=keys.ollie=keys.grind=0;P.carry=null;P.x=s.x;P.y=s.y;P.z=0;P.vx=P.vy=P.vz=0;P.state='ground';P.dir={x:1,y:0};P.face=1;P.fakie=false}}
 // ---- live reload of level layers (local server only): save a PNG in assets/levels/<location>/ and the running game picks it up ----
-const LIVE=/^(localhost|127\.0\.0\.1)$/.test(location.hostname)||/[?&]live=1/.test(location.search);
-const hashBuf=b=>{const a=new Uint8Array(b);let h=2166136261;for(let i=0;i<a.length;i++){h^=a[i];h=Math.imul(h,16777619)}return h>>>0};
+const LOCALH=/^(localhost|127\.0\.0\.1)$/.test(location.hostname),LIVE=location.protocol!=='file:'; // on your own computer the layers are checked every second, online every 15 s
 function applyLayers(L){L._b=null;buildLayers(L);for(let i=PROPS.length-1;i>=0;i--)if(PROPS[i].cv)PROPS.splice(i,1);for(const g of L._b.groups)PROPS.push(g);MASK=L._b.M;
  wc.clearRect(0,0,L.w,L.h);wc.drawImage(L._b.bg,0,0);
  if(P&&P.state==='ground'&&maskSolid(P.x,P.y)){let f=null; // the player ended up inside a new wall: move to the nearest free spot
@@ -251,13 +252,13 @@ function applyLayers(L){L._b=null;buildLayers(L);for(let i=PROPS.length-1;i>=0;i
 let liveBusy=false,liveSaid=false;
 async function liveReload(){const L=LOC;if(!LIVE||liveBusy||!L||!L.layers||!L.lp||trans)return;liveBusy=true;
  const H=L._h||(L._h={});let changed=false,seen=0;
- for(const k of LVK){try{const r=await fetch('assets/'+L.lp+k+'.png?t='+Date.now(),{cache:'no-store'});if(!r.ok)continue;const buf=await r.arrayBuffer(),h=hashBuf(buf);
-   seen++;if(H[k]===undefined){H[k]=h;continue}if(H[k]===h)continue;
+ for(const k of LVK){try{const r=await fetch('assets/'+L.lp+k+'.png'+(LOCALH?'?t='+Date.now():''),{cache:LOCALH?'no-store':'no-cache'});if(!r.ok)continue;const buf=await r.arrayBuffer(),h=hashBuf(buf);
+   seen++;if(H[k]===undefined&&LHASH[L.lp+k+'.png']!==undefined)H[k]=LHASH[L.lp+k+'.png'];if(H[k]===undefined){H[k]=h;continue}if(H[k]===h)continue;
    const im=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=URL.createObjectURL(new Blob([buf],{type:'image/png'}))});
    L.layers[k]=im;H[k]=h;changed=true}catch(e){}} // a file that is still being saved fails here and is tried again next time
- liveBusy=false;if(seen&&!liveSaid){liveSaid=true;popup('LIVE LAYERS ON','#e8b300')}
+ liveBusy=false;if(seen&&!liveSaid){liveSaid=true;if(LOCALH)popup('LIVE LAYERS ON','#e8b300')}
  if(changed&&LOC===L){applyLayers(L);popup('LEVEL UPDATED','#e8b300')}}
-setInterval(liveReload,1000);addEventListener('focus',liveReload);document.addEventListener('visibilitychange',liveReload); // also checks right when you come back to the game window
+setInterval(liveReload,LOCALH?1000:15000);addEventListener('focus',liveReload);document.addEventListener('visibilitychange',liveReload); // also checks right when you come back to the game window
 if(location.protocol==='file:')setTimeout(()=>popup('LIVE LAYERS OFF - RUN serve.py','#e8b300'),2500);
 function goTo(e){trans=true;$('fade').style.opacity=1;
  setTimeout(()=>{loadLocation(e.to,e.spawn);trans=false;$('fade').style.opacity=0;popup(LOC.name,'#e8b300')},230)}
