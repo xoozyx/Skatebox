@@ -395,6 +395,10 @@ async function loadSkins(){ // finds the skin folders: listed by the web server 
  let sv='';try{sv=localStorage.getItem('rampSkinName')||''}catch(e){}
  setSkin(Math.max(0,SKINS.findIndex(x=>x.name==sv)));
 }
+/* start window (state 'title') and pause window (state 'menu', Esc during a run): same window, skin picker on top */
+const OPTS=['RESTART','CONTINUE','EXIT'];let mi=1; // pause window rows; cursor starts on CONTINUE
+function menuKey(k){if(k=='u')mi=(mi+OPTS.length-1)%OPTS.length;else if(k=='n')mi=(mi+1)%OPTS.length;else if(k=='s')menuPick();else skinKey(k)}
+function menuPick(){if(mi==0){reset();state='play'}else if(mi==1)closeMenu() /* EXIT: does nothing for now */}
 function panel(){
  const pause=state=='menu',x0=14,w=212,h=pause?121:96,y0=Math.round((HY-h)/2),cx=W/2;
  rc(g,PW,x0,y0,w,h);rc(g,PD,x0+1,y0+1,w-2,h-2);dth(g,x0+1,y0+1,w-2,h-2,PG);rc(g,PD,x0+4,y0+4,w-8,h-8); // frame: light edge, dithered band, dark inside
