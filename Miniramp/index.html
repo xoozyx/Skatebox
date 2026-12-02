@@ -12,7 +12,6 @@ html,body{margin:0;min-height:100%;color:var(--fg);font-family:'Press Start 2P',
 body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:8px}
 #frame{display:block;line-height:0;border:8px solid transparent;border-image:var(--frame) 8 stretch;image-rendering:pixelated} /* window frame: 256x166 ring made from Game_window_frame.png, scaled in whole-number steps by fit() */
 canvas{image-rendering:pixelated;display:block;background:var(--bg)}
-#helpb{position:fixed;top:8px;right:8px;padding:6px 10px;font-size:12px;z-index:5}
 #help{position:fixed;inset:0;background:rgba(7,24,32,.94);display:flex;align-items:center;justify-content:center;padding:16px;z-index:10}
 #help[hidden]{display:none}
 .panel{max-width:660px;max-height:100%;overflow:auto;border:6px solid var(--mid);background:var(--bg);padding:16px 22px;color:var(--fg)}
@@ -28,15 +27,10 @@ button:focus-visible{outline:3px solid var(--hi)}
 p{font-size:9px;line-height:1.8;margin:0;text-align:center;max-width:90%}
 </style></head><body>
 <div id="frame"><canvas id="c" width="240" height="150"></canvas></div>
-<div class="pad" id="pad">
-<button data-k="l">&#9664;</button><button data-k="r">&#9654;</button><button data-k="u">&#9650;</button><button data-k="n">&#9660;</button>
-<button data-k="w">W STALL</button><button data-k="a">A FLIP</button><button data-k="p">S SPIN</button><button data-k="d">D GRAB</button><button data-k="s">START</button><button id="menub">MENU</button>
-</div>
-<button id="helpb" title="Help (F1)">?</button>
 <div id="help" hidden><div class="panel">
 <h2>MINI RAMP</h2>
 <h3>MENUS</h3>
-<p>Press <b>any button</b> (or tap the game) to start. <b>ESC</b> or the MENU button opens the menu: pick the level and your outfit (UP / DOWN choose a row, LEFT / RIGHT change it, SPACE or ESC to go back). A run in progress is paused, and changing the level starts a new run. <b>F1</b>: this help (the game pauses).</p>
+<p>Press <b>any button</b> (or tap the game) to start. <b>LEFT / RIGHT</b> on the start screen pick your skin. <b>ESC</b> pauses a run: RESTART / CONTINUE / EXIT (UP / DOWN choose, SPACE or ENTER select, LEFT / RIGHT change the skin, ESC to continue). <b>F1</b>: this help (the game pauses).</p>
 <h3>RIDING</h3>
 <p><b>LEFT / RIGHT</b> pump on the ramp. <b>UP / DOWN</b> ride toward the back / front of the ramp (while rolling fast or in the air).</p>
 <h3>AIR TRICKS</h3>
@@ -49,9 +43,7 @@ p{font-size:9px;line-height:1.8;margin:0;text-align:center;max-width:90%}
 <p>Moving toward the back or front of the ramp (UP / DOWN held): <b>W</b> 50-50 grind, W+RIGHT nose slide, W+LEFT tail slide. They slide along the coping.</p>
 <p>Not moving that way (for example hovering above the coping): <b>W</b> rock stall, W+RIGHT nose stall, W+LEFT tail stall. Keep the balance marker off the far end with LEFT / RIGHT.</p>
 <p>Release W to drop back in. You need enough speed to reach the coping, and each wall allows one stall and one slide until you ride across the flat bottom.</p>
-<h3>OPTIONS</h3>
-<div class="row"><button id="padb">TOUCH BUTTONS</button></div>
-<p style="margin-top:8px">Your level, outfit and touch-button setting are saved in this browser.</p>
+<p style="margin-top:8px">Your skin is saved in this browser.</p>
 <div class="row"><button id="helpx">CLOSE (F1)</button></div>
 </div></div>
 <script>
@@ -61,19 +53,17 @@ function fit(){const dpr=devicePixelRatio||1,fr=document.getElementById('frame')
  aw=Math.min(innerWidth-24,1400),ah=innerHeight-rest-36,k=Math.max(1,Math.floor(Math.min(aw*dpr/256,ah*dpr/166))); // 256x166 = game window + the 8 px frame on every side
  cv.style.width=(240*k/dpr)+'px';cv.style.height=(150*k/dpr)+'px';fr.style.borderWidth=(8*k/dpr)+'px';document.documentElement.style.backgroundSize=(24*k/dpr)+'px'}
 const W=240,H=150,HY=138,FL=108,G=330,DP=30;
-let R=44,CX1=80,CX2=160,YC=FL-R,DECK=YC-6,LO=CX1-R,HI=CX2+R,VMAX=262,lvi=0; // ramp geometry: changed by setLevel()
+let R=22,CX1=79,CX2=161,YC=FL-R,DECK=YC-6,LO=CX1-R,HI=CX2+R,VMAX=200; // ramp geometry (sewer half-ramp)
 const PD='#071821',PG='#42463f',PL='#a9bb9c',PW='#e0f8cf';
 const cl=(v,a,b)=>Math.max(a,Math.min(b,v));
 const keys={u:0,n:0,l:0,r:0,w:0,a:0,d:0,p:0,s:0};
 const KM={ArrowLeft:'l',ArrowRight:'r',ArrowUp:'u',ArrowDown:'n',w:'w',a:'a',s:'p',d:'d',' ':'s'}; // W stall/grind, A flip, S spin (180/360), D grab, Space start
 addEventListener('keydown',e=>{if(helpOpen)return;
- if((state=='title'||state=='over')&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.key!='F1'&&e.key!='Escape'&&e.key!='Tab')start(); // any button starts
- const k=KM[e.key.length>1?e.key:e.key.toLowerCase()];if(k){keys[k]=1;if(state=='menu'&&!e.repeat){if(k=='s')closeMenu();else menuKey(k)}e.preventDefault()}});
+ const k=KM[e.key.length>1?e.key:e.key.toLowerCase()];
+ if((state=='title'||state=='over')&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.key!='F1'&&e.key!='Escape'&&e.key!='Tab'&&!(state=='title'&&(k=='l'||k=='r')))start(); // any button starts (left/right pick the skin on the start screen)
+ if(e.key=='Enter'&&state=='menu'&&!e.repeat)menuKey('s');
+ if(k){keys[k]=1;if(!e.repeat){if(state=='menu')menuKey(k);else if(state=='title')skinKey(k)}e.preventDefault()}});
 addEventListener('keyup',e=>{const k=KM[e.key.length>1?e.key:e.key.toLowerCase()];if(k)keys[k]=0});
-document.querySelectorAll('button[data-k]').forEach(b=>{const k=b.dataset.k;
- b.addEventListener('pointerdown',e=>{e.preventDefault();keys[k]=1;if(state=='title'||state=='over')start();else if(state=='menu'){if(k=='s')closeMenu();else menuKey(k)}});
- ['pointerup','pointerleave','pointercancel'].forEach(t=>b.addEventListener(t,()=>keys[k]=0));
-});
 const sx=x=>cl(x,LO+1,HI-1);
 function surf(x){x=sx(x);if(x>=CX1&&x<=CX2)return FL;const d=x-(x<CX1?CX1:CX2);return YC+Math.sqrt(R*R-d*d)}
 function slope(x){x=sx(x);if(x>=CX1&&x<=CX2)return 0;const d=x-(x<CX1?CX1:CX2);return -d/Math.sqrt(R*R-d*d)}
@@ -81,7 +71,6 @@ function slope(x){x=sx(x);if(x>=CX1&&x<=CX2)return 0;const d=x-(x<CX1?CX1:CX2);r
 let P,state='title',score=0,time=60,pop={t:9,s:''},tt=0;
 function reset(){P={x:LO,y:DECK,z:.5,v:0,vx:0,vy:0,air:0,rot:0,dir:1,lean:0,spin:0,spinOn:0,flip:0,flipOn:0,lx:0,lc:0,la:0,stall:1,stT:.2,out:0,sx:LO,drop:1,dropT:0,sd:[0,0],sg:[0,0],g50:0,sl:0,hv:0,zv:0,zp:.5,back:0,grab:0,gt:0,at:0,done:[],bail:0,bt:0};score=0;time=60;pop={t:9,s:''}}
 function start(){if(state=='title'||state=='over'){reset();state='play'}}
-let lvChanged=0,menuFrom='title';
 reset();
 
 function startStall(p,g50){
@@ -170,11 +159,10 @@ function upd(dt){const p=P;
  }
 }
 
-/* ---------- sprites (your character, 24x24 frames) ---------- */
-const B64=['iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAA/ElEQVR4nGNgGAWjgFLASEgBu4Tif2T+v18/UOR/v3uO1wwmUgzHBliFJPGqwWsBNQBO7yG7/uaDdXDxk4fPwtkx4bVwNq6gIugDmOHqCkEYBi9Z2UxIO+2DCKcFP1/cR/EycjChu5xQSsIL2CUU/z/4cf7/gx/n/7NLKP5nFZL8v3L3nP8rd8/5D0tB+FISUTYjRzhyPiDG5URltL7WXDj/4N4jDAwMDAxSMpIMU+esI2gJXkl2CcX/sLDfunQ/AwMDA8Ptm3cZGBgYGCxdDRkYGCApCp8lLIR8AANF1ZMZGBgQQQSzgBCgeVlENEC2iFD5Qy74j4M9CigDAK9/ZSwo5g7zAAAAAElFTkSuQmCC','iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAA5ElEQVR4nGNgGAWjgFLASEgBu4Tif2T+v18/UOR/v3uO1wwmUgzHBliFJPGqwWsBNQBO7yG7/uaDdXDxk4fPwtkx4bVwNq6gIugDmOHqCkEYBi9Z2UxIO+2DCKcFP1/cR/EycjChu5xQSsIL2CUU/z/4cf7/gx/n/7NLKP5nFZL8v3L3nP8rd8/5D0tB+FISRfmAiY0Dw6ckWcAuofgfFjRbl+5nYGBgYDi49wgDAwMDQ3CiFwMDAyTC8QURCz4LsAEpGUmS1NO8qCA69mEWwSygKOXgs4CBgXD5Qy74j4M9CigDAPi/XVyIY+o9AAAAAElFTkSuQmCC','iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAA2klEQVR4nGNgGAWjYNADRkIK2CUU/yPz//36gSL/+91zvGYwkWI4NsAqJIlXDV4LqAFweg/Z9TcfrIOLnzx8Fs6OCa+Fs3EFFUEfwAxXVwjCMHjJymZC2mkfRDgt+PniPoqXkYMJ3eWEUhJewC6h+P/Bj/P/H/w4/59dQvE/q5Dk/5W75/xfuXvOf1gKIpSSCBrOLqEIx6xCknCMbAkuwEKMRTcfrGPYunQ/AwMDA8Ptm3cZGBgYGCxdDYlyJM1zMtGRA7MIZgFFEYvPAgYGCiKVAPiPgz0KKAMAY4JhKFcjhZQAAAAASUVORK5CYII=','iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAA20lEQVR4nGNgGAWjYNADRkIK2CUU/yPz//36gSL/+91zvGYwkWI4NsAqJIlXDV4LqAFweg/Z9TcfrIOLnzx8Fs6OCa+Fs3EFFUEfwAxXVwjCMHjJymZC2mkfRDgt+PniPoqXkYMJ3eWEUhJewC6h+P/Bj/P/H/w4/59dQvE/q5Dk/5W75/xfuXvOf1gKwpeSaJ4P8EqySyj+hwXN1qX7GRgYGBhu37zLwMDAwGDpasjAwACJcHyWsOCzABkUVU9mYGBA+ABmASFA8yAiGiBbRKh4IBf8x8EeBZQBAEeoWyvI9jr4AAAAAElFTkSuQmCC']; // front idle frames
-const B64B=['iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAA5klEQVR4nGNgGAWjgFLASEgBq5Dkf2Q+ExsHivzPF/fxmsFEiuHYALuEIl41eC2gBsBpATGuhwF8vhg4H9Dcgt/vnjMyMDAwLFnZzLBkZTOG/M0H6xhuPljHwMCAPyXhlGAVkvz/+91zRlYhyf/IFpjbGsPZ6gpBBJMpwXwAswzGRs4HhAwnygJ2CcX/mXFecL6qujKcXVDaDQ9KXIBgRkM2HB1M6C4lKTljteDBj/P/WYUk4ZhdQvE/u4Tif1Yhyf8rd8/5T8gCssuif79+MDAwMBAMIqIBskWEyh9ywX8c7FFAGQAAPY1NmF0LG6AAAAAASUVORK5CYII=','iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAAyElEQVR4nGNgGAWjgFLASEgBq5Dkf2Q+ExsHivzPF/fxmsFEiuHYALuEIl41eC2gBsBpATGuhwF8vhg4H9Dcgt/vnjMyMDAwLFnZzLBkZTOG/M0H6xhuPljHwMCAPyXhlGAVkvz/+91zRlYhyf/IFpjbGsPZ6gpBBJMpzfMBXklWIcn/2SlBKGKq6soo/ILSbnhwYgMEI7mgKQWnnHe0IyHt5AfRv18/GBgYGPC6nigL0C2CWUAo7EkGyD4hVP6QC/7jYI8CygAAVv4+mgNGElkAAAAASUVORK5CYII=','iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAAt0lEQVR4nGNgGAWjYNADRkIKWIUk/yPzmdg4UOR/vriP1wwmUgzHBtglFPGqwWsBNQBOC4hxPQzg88XA+YDmFvx+95yRgYGBYcnKZoYlK5sx5G8+WMdw88E6BgYG/CkJpwSrkOT/3++eM1KaTPFKsgpJ/s9OCUIRU1VXRuEXlHbDfYsNEIyDgqYUnHLe0Y6EtJOfk//9+sHAwMCA1/VEWYBuEcwCQmFPMkD2CaHigVzwHwd7FFAGAFvcN5lMViKYAAAAAElFTkSuQmCC','iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAA0klEQVR4nGNgGAWjYNADRkIKWIUk/yPzmdg4UOR/vriP1wwmUgzHBtglFPGqwWsBNQBOC4hxPQzg88XA+YDmFvx+95yRgYGBYcnKZoYlK5sx5G8+WMdw88E6BgYG/CkJpwSrkOT/3++eM1KaTFlwScB8wMDAwJCdEgQXV1VXhrMLSrvxmQ1xED5JViHJ/8iGo4MJ3aUkpTasFjz4cf4/q5AkHLNLKP5nl1D8zyok+X/l7jn/CVlAdlHx79cPBgYG1KCkCCBbRKh4IBf8x8EeBZQBAAX8RXvkg17tAAAAAElFTkSuQmCC']; // back idle frames (shown after a 180)
-const FR0=B64.concat(B64B).map(b=>{const i=new Image();i.src='data:image/png;base64,'+b;return i});
-let FR=FR0,baked=false;
+/* ---------- player skins: every folder assets/player/<Name>/ holding front.png + back.png (24x24) is a skin named <Name> ---------- */
+const BLANK=document.createElement('canvas');BLANK.width=BLANK.height=24;BLANK.complete=true; // shown for the split second before the skins have loaded
+let FR=Array(8).fill(BLANK),SKINS=[],skin=0; // SKINS: [{name,F,B}]
+const SKIN_LIST=['Blue','Orange','Purple','Red']; // folders to try when the server cannot list assets/player/ (for example when index.html is opened from disk)
 function bf(p){return (p.air&&!p.stall?0:(tt/.125|0)%4)+(p.back?4:0)} // frame to draw: front 0-3, back 4-7
 const PC={D:PD,G:PG,L:PL,W:PW};
 function mk(rows){const c=document.createElement('canvas');c.width=rows[0].length;c.height=rows.length;const x=c.getContext('2d');
@@ -219,16 +207,10 @@ const bg=document.createElement('canvas');bg.width=W;bg.height=H;
 const PM=12,WL=W+2*PM; // side margin of the parallax layers (they slide sideways a few pixels)
 const LF=document.createElement('canvas'),LM=document.createElement('canvas'),LN=document.createElement('canvas'),AM=document.createElement('canvas'),RL=document.createElement('canvas');
 LF.width=LM.width=LN.width=WL;AM.width=RL.width=W;LF.height=LM.height=LN.height=AM.height=RL.height=H; // layers, back to front: far, ambient (clouds/mist), mid, near, ramp
-const EXT=[{},{}]; // optional hand-made PNG layers (assets/levels/), see README
+const EXT={}; // optional hand-made PNG layers (assets/levels/), see README
 const FONT="8px 'Press Start 2P',monospace";
 function rc(c,col,x,y,w,h){c.fillStyle=col;c.fillRect(x,y,w,h)}
 function dth(c,x,y,w,h,col){c.fillStyle=col;for(let j=0;j<h;j++)for(let i=j&1;i<w;i+=2)c.fillRect(x+i,y+j,1,1)}
-function palm(c,x,y,h){
- rc(c,PD,x-1,y-h,4,h);rc(c,PG,x,y-h,2,h);for(let i=3;i<h;i+=4)rc(c,PD,x,y-i,2,1);
- [[-1,-.1],[-.7,-.7],[0,-1],[.7,-.7],[1,-.1],[-1,.5],[1,.5]].forEach(([dx,dy])=>{
-  for(let i=0;i<8;i++){const px=Math.round(x+dx*i),py=Math.round(y-h+dy*i+i*i*.07);rc(c,PD,px-1,py-1,3,3);rc(c,PG,px,py,1,1)}});
-}
-function cloud(c,x,y){rc(c,PW,x+2,y,7,1);rc(c,PW,x,y+1,14,2);rc(c,PW,x+2,y+3,10,1);dth(c,x+2,y+3,10,1,PL)}
 // ---- sewer level (TMNT vibes): brick tunnel, big pipes, ooze, a pizza box ----
 function hp(c,x,y,w,h){rc(c,PD,x,y-1,w,h+2);rc(c,PL,x,y,w,h);rc(c,PW,x,y,w,1);rc(c,PG,x,y+h-2,w,1);rc(c,PD,x,y+h-1,w,1)} // horizontal pipe
 function vp(c,x,y,w,h){rc(c,PD,x-1,y,w+2,h);rc(c,PL,x,y,w,h);rc(c,PW,x,y,1,h);rc(c,PG,x+w-2,y,1,h);rc(c,PD,x+w-1,y,1,h)} // vertical pipe
@@ -267,37 +249,7 @@ function sewerDeck(c){
 function build(){
  const D2=DP/2,lc=[LF,LM,LN].map(cv=>{const x=cv.getContext('2d');x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,WL,H);x.imageSmoothingEnabled=false;x.setTransform(1,0,0,1,PM,0);return x}),AMc=AM.getContext('2d');
  AMc.clearRect(0,0,W,H);AMc.imageSmoothingEnabled=false;
- let c=lc[0]; // far layer: sky, sun, distant skyline
- rc(c,PW,0,0,W,HY);rc(c,PL,0,0,W,26);dth(c,0,26,W,4,PL);dth(c,0,30,W,3,PL);
- cloud(AMc,16,8);cloud(AMc,190,5);cloud(AMc,120,14);cloud(AMc,218,18);
- for(let x=0,i=0;x<W;i++){const w=6+(i*7)%7,h=5+(i*13)%13;rc(c,PL,x,80-h,w,h);for(let j=2;j<h-1;j+=3)if((i+j)%3)rc(c,PW,x+2,80-h+j,1,1);x+=w}
- // sun, birds, water tower
- for(let y=-8;y<=8;y++)for(let x=-8;x<=8;x++){const d=Math.hypot(x,y);if(d<=6||(d<=8&&((x+y)&1)))rc(c,PW,208+x,26+y,1,1)}
- [[70,20],[80,15],[92,22],[150,10],[158,14]].forEach(([x,y])=>{rc(AMc,PD,x,y,1,1);rc(AMc,PD,x+1,y+1,1,1);rc(AMc,PD,x+2,y,1,1);rc(AMc,PD,x+3,y+1,1,1);rc(AMc,PD,x+4,y,1,1)});
- rc(c,PL,214,60,10,7);rc(c,PG,214,60,10,1);dth(c,215,62,8,3,PG);rc(c,PL,216,67,1,12);rc(c,PL,221,67,1,12);
- c=lc[1]; // mid layer: hill and the sign
- c.save();c.beginPath();[[40,82],[60,56],[92,42],[130,36],[165,42],[200,54],[228,70],[228,92],[40,92]].forEach((q,i)=>i?c.lineTo(...q):c.moveTo(...q));
- c.fillStyle=PG;c.fill();c.clip();
- dth(c,40,36,50,56,PL);dth(c,170,36,60,56,PD);dth(c,120,66,70,26,PD);
- for(let i=0;i<40;i++)rc(c,PD,48+(i*37)%170,60+(i*23)%26,2,1);
- c.restore();
- c.font=FONT;c.textBaseline='top';c.textAlign='center';c.fillStyle=PD;c.fillText('HOLLYWOOD',121,50);c.fillStyle=PW;c.fillText('HOLLYWOOD',120,49);
- palm(c,58,86,20);palm(c,188,86,18);
- c=lc[2];c.font=FONT;c.textBaseline='top';c.textAlign='center'; // near layer: lamps, crowd, fence, banners, bunting
- [46,194].forEach(x=>{dth(c,x-7,53,16,6,PW);rc(c,PD,x,52,2,44);rc(c,PD,x-4,50,10,3);rc(c,PW,x-3,51,8,1)}); // street lamps
- if(lvi==0){ // big ramp: stadium light towers and a crowd on the bleachers
-  [24,216].forEach(x=>{dth(c,x-9,4,20,14,PW);rc(c,PD,x,14,2,82);rc(c,PD,x-6,8,14,8);rc(c,PW,x-5,9,12,6);for(let i=0;i<4;i++)rc(c,PD,x-4+i*3,10,1,4)});
-  for(let i=0,x=44;x<196;i++,x+=5){const y=64+(i*3)%3;rc(c,PW,x,y,3,3);rc(c,PD,x,y,3,1);rc(c,i%2?PG:PD,x-1,y+3,5,7);if(i%4==1)rc(c,PW,x+4,y-2,1,3)}
- }else{ // half ramp: a row of low street buildings behind the fence
-  [[62,26,14],[92,22,10],[118,30,16],[152,24,12],[180,22,15]].forEach(([x,w,h])=>{rc(c,PD,x,74-h,w,h);rc(c,PG,x+1,75-h,w-2,h-1);
-   for(let yy=77-h;yy<71;yy+=5)for(let xx=x+3;xx<x+w-3;xx+=5)rc(c,((xx+yy)%3)?PW:PD,xx,yy,2,3)});
- }
- rc(c,PL,0,74,W,22);dth(c,0,74,W,22,PG);rc(c,PD,0,73,W,1);rc(c,PW,0,74,W,1);rc(c,PD,0,95,W,1);
- for(let x=10;x<W;x+=40)rc(c,PD,x,73,2,23);
- [[44,26,'SK8',0],[84,22,'OK',1],[116,26,'RAD',0],[150,22,'AIR',1],[176,26,'CAL',0]].forEach(([x,w,t,d])=>{
-  rc(c,PD,x-1,77,w+2,13);rc(c,d?PG:PW,x,78,w,11);c.fillStyle=d?PW:PD;c.fillText(t,x+w/2+1,80)});
- for(let x=46;x<=194;x+=6){const k=(x-46)/6|0,y=62+Math.round(Math.sin((x-46)/148*Math.PI)*5);rc(c,PD,x,y,6,1);rc(c,k%2?PW:PL,x+1,y+1,3,2);rc(c,PD,x+2,y+3,1,1)} // bunting
- if(lvi==1)sewerScene(lc,AMc);
+ let c;sewerScene(lc,AMc);
  // ---- from here on: the ramp layer (transparent where there is no ramp) ----
  c=RL.getContext('2d');c.clearRect(0,0,W,H);c.imageSmoothingEnabled=false;
  // front face of the ramp: crate lattice
@@ -305,38 +257,34 @@ function build(){
  for(let x=LO+1;x<=HI-1;x+=2)c.lineTo(x,surf(x)+D2);
  c.lineTo(HI,YC+D2);c.lineTo(HI,DECK+D2);c.lineTo(W,DECK+D2);c.lineTo(W,HY);c.lineTo(0,HY);c.closePath();
  c.fillStyle=PG;c.fill();c.clip();
- if(lvi==0)for(let cx=0;cx<W;cx+=8)for(let cy=48;cy<HY;cy+=8){rc(c,PD,cx,cy,8,1);rc(c,PD,cx,cy,1,8);for(let k=1;k<7;k++){rc(c,PD,cx+k,cy+k,1,1);rc(c,PD,cx+7-k,cy+k,1,1)}}
- else for(let cy=48,r=0;cy<HY;cy+=6,r++){rc(c,PD,0,cy,W,1);for(let cx=(r&1)*6-6;cx<W;cx+=12){rc(c,PD,cx,cy,1,6);if(((cx*5+cy*11)>>2)%4==0)dth(c,cx+1,cy+1,10,4,PL)}}
+ for(let cy=48,r=0;cy<HY;cy+=6,r++){rc(c,PD,0,cy,W,1);for(let cx=(r&1)*6-6;cx<W;cx+=12){rc(c,PD,cx,cy,1,6);if(((cx*5+cy*11)>>2)%4==0)dth(c,cx+1,cy+1,10,4,PL)}}
  rc(c,PD,0,HY-4,W,4);c.restore();
  // riding surface, extruded in depth
  for(let x=LO+1;x<=HI-1;x++){const y=surf(x),h=Math.round(DP+Math.min(Math.abs(slope(x)),8)),t=Math.round(y-D2);
   rc(c,PL,x,t,1,h);
   for(let j=0;j<h;j++){if(j<5&&(x+j)&1)rc(c,PG,x,t+j,1,1);if(j>h*.55&&(x+j)&1)rc(c,PW,x,t+j,1,1)}
   rc(c,PG,x,t,1,1);rc(c,PW,x,t+h-1,1,1);rc(c,PD,x,t+h,1,2)}
- if(lvi==0)for(let x=CX1+4;x<CX2-4;x+=10){rc(c,PG,x,FL-D2+8,5,1);rc(c,PG,x+5,FL+D2-9,5,1)} // skid marks on the floor
- else{for(let x=CX1+2;x<CX2-2;x++){const y=FL+Math.round(Math.sin(x/5)*1.5);rc(c,PW,x,y,1,2);rc(c,PG,x,y+2,1,1)}[[CX1+10,FL-6],[CX2-14,FL+7],[120,FL-9]].forEach(([bx2,by2])=>{rc(c,PW,bx2,by2,2,2);rc(c,PD,bx2+1,by2+1,1,1)})} // ooze stream with bubbles
- c.font=FONT;c.textBaseline='top';c.textAlign='center';rc(c,PD,98,126,44,10);rc(c,PL,99,127,42,8);c.fillStyle=PD;c.fillText(['BIG','SEWER'][lvi],120,128); // name plate on the ramp face
+ {for(let x=CX1+2;x<CX2-2;x++){const y=FL+Math.round(Math.sin(x/5)*1.5);rc(c,PW,x,y,1,2);rc(c,PG,x,y+2,1,1)}[[CX1+10,FL-6],[CX2-14,FL+7],[120,FL-9]].forEach(([bx2,by2])=>{rc(c,PW,bx2,by2,2,2);rc(c,PD,bx2+1,by2+1,1,1)})} // ooze stream with bubbles
+ c.font=FONT;c.textBaseline='top';c.textAlign='center';rc(c,PD,98,126,44,10);rc(c,PL,99,127,42,8);c.fillStyle=PD;c.fillText('SEWER',120,128); // name plate on the ramp face
  // side decks
  [[0,LO],[HI,W-HI]].forEach(([x,w])=>{rc(c,PL,x,DECK-D2,w,DP);dth(c,x,DECK-D2,w,5,PG);dth(c,x,DECK+4,w,D2-4,PW);
   rc(c,PG,x,DECK-D2,w,1);rc(c,PW,x,DECK+D2-1,w,1);rc(c,PD,x,DECK+D2,w,2)});
- if(lvi==0)rc(c,PD,LO-14,DECK-1,7,9),rc(c,PG,LO-13,DECK,5,7),rc(c,PL,LO-14,DECK-2,7,1),rc(c,PW,LO-12,DECK+1,1,5); // trash bin
- if(lvi==0){[[2,2],[1,4],[0,6]].forEach(([dx,w],r)=>rc(c,r==1?PW:PL,HI+8+dx,DECK+2+r,w,1));rc(c,PD,HI+7,DECK+5,8,2)} // traffic cone
  [LO-2,HI-1].forEach(x=>{const y0=DECK-D2,y1=DECK+D2;
   rc(c,PD,x,y0,4,y1-y0);rc(c,PW,x+1,y0,1,y1-y0);rc(c,PL,x+2,y0,1,y1-y0);
   for(let y=y0+4;y<y1;y+=8)rc(c,PD,x,y,4,1);
   rc(c,PD,x,y1,4,3);rc(c,PG,x+1,y1+1,2,1)});
-if(lvi==0){palm(c,12,DECK+8,34);palm(c,228,DECK+8,30)}else sewerDeck(c);
+sewerDeck(c);
  // hand-made PNG layers (assets/levels/) replace the drawn ones; the side margins repeat the edge columns
  [[LF,'far'],[LM,'mid'],[LN,'near']].forEach(([cv,nm])=>{const x=cv.getContext('2d');x.setTransform(1,0,0,1,0,0);
-  if(EXT[lvi][nm]){x.clearRect(0,0,WL,H);x.drawImage(EXT[lvi][nm],PM,0)}
+  if(EXT[nm]){x.clearRect(0,0,WL,H);x.drawImage(EXT[nm],PM,0)}
   const t=document.createElement('canvas');t.width=2;t.height=H;const tx=t.getContext('2d');tx.drawImage(cv,PM,0,1,H,0,0,1,H);tx.drawImage(cv,PM+W-1,0,1,H,1,0,1,H);
   x.drawImage(t,0,0,1,H,0,0,PM,H);x.drawImage(t,1,0,1,H,PM+W,0,PM,H)});
- if(EXT[lvi].ambient){AMc.clearRect(0,0,W,H);AMc.drawImage(EXT[lvi].ambient,0,0)}
- const o=bg.getContext('2d');o.clearRect(0,0,W,H);o.drawImage(EXT[lvi].ramp||RL,0,0) // bg now holds just the ramp
+ if(EXT.ambient){AMc.clearRect(0,0,W,H);AMc.drawImage(EXT.ambient,0,0)}
+ const o=bg.getContext('2d');o.clearRect(0,0,W,H);o.drawImage(EXT.ramp||RL,0,0) // bg now holds just the ramp
 }
 build();if(document.fonts)document.fonts.load(FONT).then(build);
-// hand-made art: PNG files in assets/levels/ (big_far.png, big_ambient.png, big_mid.png, big_near.png, big_ramp.png and the same for sewer_) replace the built-in drawing
-['big','sewer'].forEach((nm,i)=>['far','ambient','mid','near','ramp'].forEach(kind=>{const im=new Image();im.onload=()=>{EXT[i][kind]=im;if(lvi==i)build()};im.src='assets/levels/'+nm+'_'+kind+'.png'}));
+// hand-made art: PNG files in assets/levels/sewer/ (sewer_far.png, sewer_ambient.png, sewer_mid.png, sewer_near.png, sewer_ramp.png) replace the built-in drawing
+['far','ambient','mid','near','ramp'].forEach(kind=>{const im=new Image();im.onload=()=>{EXT[kind]=im;build()};im.src='assets/levels/sewer/sewer_'+kind+'.png'});
 
 /* ---------- drawing ---------- */
 // balance meter over the skater during a rock stall: marker to the ramp end = ride in, to the other end = fall
@@ -358,7 +306,7 @@ function shadow(){const p=P;
   L=Math.max(5,(steep?10:16)-((h/6)|0)),gy=surf(p.x)+(p.z-.5)*DP+1,faint=h>18;
  for(let t=-L/2;t<=L/2;t++){const x=Math.round(p.x+t*cs),y=Math.round(gy+t*sn);
   if(faint&&((x+y)&1))continue;if(Math.abs(t)>L/2-2&&((x+y)&1))continue;rc(g,PD,x,y,1,1);if(!faint)rc(g,PD,steep?x+1:x,steep?y:y+1,1,1)}}
-let RSB={},RSC={},gv=0; // caches for rotated sprites (cleared when the gear changes)
+let RSB={},RSC={},gv=0; // caches for rotated sprites (cleared when the skin changes)
 function epx(src,w,h){const dst=new Uint32Array(w*h*4),W2=w*2;
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const P=src[y*w+x],A=y>0?src[(y-1)*w+x]:0,B=x<w-1?src[y*w+x+1]:0,C=x>0?src[y*w+x-1]:0,D=y<h-1?src[(y+1)*w+x]:0;
   let p1=P,p2=P,p3=P,p4=P;
@@ -369,8 +317,10 @@ function epx(src,w,h){const dst=new Uint32Array(w*h*4),W2=w*2;
 function rotSpr(key,size,draw,ang){
  let b=RSB[key];
  if(!b){const cv2=document.createElement('canvas');cv2.width=cv2.height=size;const x=cv2.getContext('2d');x.imageSmoothingEnabled=false;draw(x);
-  let a=new Uint32Array(x.getImageData(0,0,size,size).data.buffer.slice(0)),n=size;for(let i=0;i<3;i++){a=epx(a,n,n);n*=2}b=RSB[key]={a,n}}
+  try{let a=new Uint32Array(x.getImageData(0,0,size,size).data.buffer.slice(0)),n=size;for(let i=0;i<3;i++){a=epx(a,n,n);n*=2}b=RSB[key]={a,n}}
+  catch(e){b=RSB[key]={plain:1}}} // pixels of image files opened from disk can't be read: fall back to a plain rotation
  const ck=key+'|'+ang;let c=RSC[ck];
+ if(!c&&b.plain){c=RSC[ck]=document.createElement('canvas');c.width=c.height=size;const x=c.getContext('2d');x.imageSmoothingEnabled=false;x.translate(size/2,size/2);x.rotate(ang);x.translate(-size/2,-size/2);draw(x)}
  if(!c){const N=size,n=b.n,out=new Uint32Array(N*N),co=Math.cos(ang),si=Math.sin(ang),pv=N*4;
   for(let y=0;y<N;y++)for(let x=0;x<N;x++){const dx=x*8+4-pv,dy=y*8+4-pv,sx=Math.floor(dx*co+dy*si+pv),sy=Math.floor(-dx*si+dy*co+pv);if(sx>=0&&sy>=0&&sx<n&&sy<n)out[y*N+x]=b.a[sy*n+sx]}
   c=RSC[ck]=document.createElement('canvas');c.width=c.height=N;const x=c.getContext('2d'),im=x.createImageData(N,N);new Uint32Array(im.data.buffer).set(out);x.putImageData(im,0,0)}
@@ -411,13 +361,14 @@ function T(s,x,y,col,al){g.fillStyle=PD;g.textAlign=al||'left';g.fillText(s,x+1,
 let cam=0; // vertical camera offset (px) used while he is high in the air
 function camUpdate(){const p=P,top=p.y+(p.z-.5)*DP-32,t=(state=='play'&&p.air)?cl(8-top,0,60):0;cam+=(t-cam)*.2;if(t==0&&cam<.4)cam=0}
 // parallax (vertical only): the farther a layer is, the less it moves when the camera follows him up
+function drawAmb(cy){const a=(((-tt*5)%W)+W)%W,ay=Math.round(cy*.5);g.drawImage(AM,Math.round(a)-W,ay);g.drawImage(AM,Math.round(a),ay)}
+// parallax (vertical only): the farther a layer is, the less it moves when the camera follows him up
 function drawBackground(cy){
  const put=(cv,ky)=>g.drawImage(cv,-PM,Math.round(cy*ky));
- g.fillStyle=lvi==1?PD:PL;g.fillRect(0,0,W,cy+2); // sky (or tunnel dark) above the picture when the view follows him up
- put(LF,.5);
- const a=(((-tt*(lvi==1?5:3))%W)+W)%W,ay=Math.round(cy*.5); // clouds / mist drift slowly by themselves and wrap around
- g.drawImage(AM,Math.round(a)-W,ay);g.drawImage(AM,Math.round(a),ay);
- put(LM,.72);put(LN,.88)}
+ g.fillStyle=PD;g.fillRect(0,0,W,cy+2); // tunnel dark above the picture when the view follows him up
+ put(LF,.5);put(LM,.72);
+ drawAmb(cy); // mist drifts slowly by itself and wraps around: over far + mid, under near
+ put(LN,.88)}
 function draw(){
  camUpdate();const cy=Math.round(cam);drawBackground(cy);g.save();g.translate(0,cy);
  g.drawImage(bg,0,0);
@@ -427,80 +378,47 @@ function draw(){
  if(state!='title'){g.fillStyle=PW;g.textAlign='left';g.fillText('SCORE '+String(score).padStart(5,'0'),4,HY+2);
  g.textAlign='right';g.fillText('TIME '+Math.ceil(time),W-4,HY+2)}
  if(pop.t<1.6){const ps=pop.s,col=pop.t%.3<.15?PW:PL;if(ps.length>28){let i=ps.lastIndexOf('+',28);if(i<1)i=28;T(ps.slice(0,i),W/2,8,col,'center');T(ps.slice(i),W/2,18,col,'center')}else T(ps,W/2,14,col,'center')}
- if(state=='menu')menu();
- else if(state=='title'){rc(g,PW,22,60,196,26);rc(g,PD,23,61,194,24);dth(g,23,61,194,24,PG);rc(g,PD,26,64,188,18);g.textAlign='center';if((tt*2|0)%2==0){g.fillStyle=PW;g.fillText('PUSH ANY BUTTON TO START',W/2,69)}}
+ if(state=='menu'||state=='title')panel();
  else if(state=='over'){rc(g,PW,30,40,180,66);rc(g,PD,31,41,178,64);dth(g,31,41,178,64,PG);rc(g,PD,35,45,170,56);g.textAlign='center';g.fillStyle=PW;g.fillText('TIME UP',W/2,56);g.fillStyle=PL;g.fillText('SCORE '+score,W/2,72);if((tt*2|0)%2==0){g.fillStyle=PW;g.fillText('PUSH ANY BUTTON',W/2,90)}}
 }
-/* ---------- gear: headwear, shirts, pants, decks, wheels (chosen in the MENU) ---------- */
-const HATS=[['NONE',null],
- ['BEANIE',[[-3,10,'DWWD'],[-2,10,'DWWD'],[-1,9,'DGGGGD'],[0,8,'DGGGGGGD'],[1,7,'DGGGGGGGGD'],[2,7,'DLLLLLLLLD']]],
- ['CAP',[[-1,9,'DWWWWD'],[0,8,'DWWWWWWD'],[1,7,'DWWWWWWWWD'],[2,7,'DGGGGGGGGD'],[3,8,'DGGGGGGD']],[[-1,9,'DWWWWD'],[0,8,'DWWWWWWD'],[1,7,'DWWWWWWWWD'],[2,7,'DGGGGGGGGD']]],
- ['BUCKET',[[-1,9,'DLLLLD'],[0,8,'DLLLLLLD'],[1,8,'DGGGGGGD'],[2,5,'DLLLLLLLLLLLLD']]],
- ['HEADBAND',[[2,7,'DLLLLLLLLD']]],
- ['HELMET',[[-1,9,'DGGGGD'],[0,8,'DGGGGGGD'],[1,7,'DGGGGGGGGD'],[2,7,'DGGGGGGGGD'],[3,7,'DGGGGGGGGD']]]];
-const SHIRTS=[['GRAY',null],['WHITE',['#e0f8cf','#a9bb9c','#8a9a80']],['RED',['#e05050','#b83a3a','#8a2a2a']],['BLUE',['#4a78e0','#3a5cb0','#2a4488']],['YELLOW',['#e8c040','#c09a30','#907424']],['GREEN',['#58b858','#3f8f3f','#2d6a2d']]];
-const PANTS=[['DARK',null],['GRAY',['#5a625a','#4a524a']],['BLUE',['#2a4aa0','#223c80']],['KHAKI',['#a89060','#887448']],['RED',['#a03030','#802424']],['WHITE',['#c8d8c0','#a8b8a0']]];
-const DECKS=[['GRAY',PL],['WHITE',PW],['DARK',PG],['RED','#e05050'],['BLUE','#4a78e0'],['YELLOW','#e8c040'],['GREEN','#58b858']];
-const WHEELS=[['WHITE',PW],['GRAY',PL],['DARK',PG],['RED','#e05050'],['YELLOW','#e8c040'],['BLUE','#4a78e0']];
-const GEAR=[['HEAD',HATS],['SHIRT',SHIRTS],['PANTS',PANTS],['DECK',DECKS],['WHEELS',WHEELS]];
-let gear=[0,0,0,0,0],gi=0;
-const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
-function recol(cv,dk,wh){const o=document.createElement('canvas');o.width=cv.width;o.height=cv.height;const x=o.getContext('2d');x.drawImage(cv,0,0);
- const im=x.getImageData(0,0,o.width,o.height),d=im.data,a=rgb(dk),b=rgb(wh);
- for(let i=0;i<d.length;i+=4){if(!d[i+3])continue;
-  if(d[i]==169&&d[i+1]==187&&d[i+2]==156){d[i]=a[0];d[i+1]=a[1];d[i+2]=a[2]}
-  else if(d[i]==224&&d[i+1]==248&&d[i+2]==207){d[i]=b[0];d[i+1]=b[1];d[i+2]=b[2]}}
- x.putImageData(im,0,0);return o}
-function applyBoard(){RSB={};RSC={};gv++;const dk=DECKS[gear[3]][1],wh=WHEELS[gear[4]][1];BD=recol(BD0,dk,wh);BE=recol(BE0,dk,wh);for(const a in BC0)BC[a]=recol(BC0[a],dk,wh)}
-function bake(){RSB={};RSC={};gv++;FR=FR0.map((im,fi)=>{if(!im.complete||!im.naturalWidth)return im;
- const c=document.createElement('canvas');c.width=c.height=24;const x=c.getContext('2d');x.drawImage(im,0,0);
- const id=x.getImageData(0,0,24,24),d=id.data,isG=(r,gg,b)=>(r==149&&gg==157&&b==142)||(r==112&&gg==118&&b==107)||(r==86&&gg==90&&b==82);
- let top=-1,lastG=-1;
- for(let y=0;y<24;y++)for(let xx=0;xx<24;xx++){const i=(y*24+xx)*4;if(!d[i+3])continue;if(top<0)top=y;if(isG(d[i],d[i+1],d[i+2]))lastG=y}
- const sh=SHIRTS[gear[1]][1],pn=PANTS[gear[2]][1],set=(i,h)=>{const v=rgb(h);d[i]=v[0];d[i+1]=v[1];d[i+2]=v[2]};
- for(let y=0;y<24;y++)for(let xx=0;xx<24;xx++){const i=(y*24+xx)*4;if(!d[i+3])continue;const r=d[i],gg=d[i+1],b=d[i+2];
-  if(sh){if(r==149&&gg==157)set(i,sh[0]);else if(r==112&&gg==118)set(i,sh[1]);else if(r==86&&gg==90)set(i,sh[2])}
-  if(pn&&y>lastG&&xx>=8&&xx<=15){if(r==7&&gg==24)set(i,pn[0]);else if(r==5&&gg==18)set(i,pn[1])}}
- x.putImageData(id,0,0);
- for(const [r,cc,s] of (fi>=4&&HATS[gear[0]][2])||HATS[gear[0]][1]||[])for(let i=0;i<s.length;i++){x.fillStyle=PC[s[i]];x.fillRect(cc+i,top+r,1,1)}
- c.complete=true;return c})}
-function saveGear(){try{localStorage.setItem('rampGear',gear.join(','))}catch(e){}}
-function menuKey(k){const n=GEAR.length+1; // row 0 = level, the other rows = outfit
- if(k=='u')gi=(gi+n-1)%n;else if(k=='n')gi=(gi+1)%n;
- else if(k=='l'||k=='r'){const d=k=='r'?1:-1;
-  if(gi==0){setLevel((lv+d+LEVELS.length)%LEVELS.length);lvChanged=1;try{localStorage.setItem('rampLevel',lv)}catch(e){}}
-  else{const r=gi-1,L=GEAR[r][1].length;gear[r]=(gear[r]+d+L)%L;if(r<3)baked=false;else applyBoard();saveGear()}}}
-try{const v=(localStorage.getItem('rampGear')||'').split(',').map(Number);if(v.length==5)gear=v.map((n,i)=>n>=0&&n<GEAR[i][1].length?n:0);if(gear[3]||gear[4])applyBoard()}catch(e){}
-function menu(){
- rc(g,PW,6,8,228,118);rc(g,PD,7,9,226,116);dth(g,7,9,226,116,PG);rc(g,PD,10,12,220,110);
- T('MENU',120,16,PW,'center');
- [['LEVEL',LEVELS[lv][0]],...GEAR.map((r,i)=>[r[0],r[1][gear[i]][0]])].forEach(([nm,val],i)=>{const y=30+i*13,sel=i==gi;
-  T(nm,14,y,sel?PW:PL,'left');T('<',78,y,sel?PW:PG,'center');T(val,118,y,sel?PW:PL,'center');T('>',158,y,sel?PW:PG,'center');
-  if(sel)rc(g,PW,9,y+3,2,2)});
- g.save();g.translate(204,98);g.scale(2,2);g.drawImage(BD,-8,-6);const f=(tt/.125|0)%4;if(FR[f].complete)g.drawImage(FR[f],-12,-26);g.restore();
- if((tt*2|0)%2==0)T('SPACE / ESC: BACK',120,112,PW,'center');
+/* ---------- skin (chosen on the start window / pause window) ---------- */
+function setSkin(i){if(!SKINS.length)return;skin=i;const {F,B}=SKINS[i];FR=[F,F,F,F,B,B,B,B];RSB={};RSC={};gv++} // frames 0-3 front, 4-7 back (one picture each)
+function skinKey(k){if((k=='l'||k=='r')&&SKINS.length>1){setSkin((skin+(k=='r'?1:-1)+SKINS.length)%SKINS.length);try{localStorage.setItem('rampSkinName',SKINS[skin].name)}catch(e){}}}
+function loadImg(src){return new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src})}
+async function loadSkins(){ // finds the skin folders: listed by the web server if it shows folder listings, plus SKIN_LIST
+ const names=[...SKIN_LIST],extra=[];
+ try{const r=location.protocol=='file:'?null:await fetch('assets/player/');if(r&&r.ok){const t=await r.text();for(const m of t.matchAll(/href="([^"?#]*\/)"/g)){const n=decodeURIComponent(m[1].replace(/\/$/,'').split('/').pop());
+   if(n&&n!='.'&&n!='..'&&!names.some(x=>x.toLowerCase()==n.toLowerCase())&&!extra.includes(n))extra.push(n)}}}catch(e){}
+ names.push(...extra.sort());
+ const found=await Promise.all(names.map(async n=>{const d='assets/player/'+encodeURIComponent(n)+'/',[F,B]=await Promise.all([loadImg(d+'front.png'),loadImg(d+'back.png')]);return F&&B?{name:n,F,B}:null}));
+ SKINS=found.filter(Boolean);
+ let sv='';try{sv=localStorage.getItem('rampSkinName')||''}catch(e){}
+ setSkin(Math.max(0,SKINS.findIndex(x=>x.name==sv)));
 }
-/* ---------- level select ---------- */
-const LEVELS=[['BIG RAMP',44,80,160,262],['SEWER',22,79,161,200]]; // name, radius, flat start, flat end, top speed
-let lv=0;
-function setLevel(i){lv=lvi=i;const L=LEVELS[i];R=L[1];CX1=L[2];CX2=L[3];VMAX=L[4];YC=FL-R;DECK=YC-6;LO=CX1-R;HI=CX2+R;build();reset()}
-try{const sv=+localStorage.getItem('rampLevel');if(sv>0&&sv<LEVELS.length)setLevel(sv)}catch(e){}
-// MENU button / Esc: level + outfit menu (a run in progress is paused; changing the level starts a new run)
-function openMenu(){for(const k in keys)keys[k]=0;menuFrom=state;lvChanged=0;gi=0;state='menu'}
-function closeMenu(){for(const k in keys)keys[k]=0;if(menuFrom=='play'){if(lvChanged)reset();state='play'}else state=menuFrom=='over'?'title':menuFrom}
-function toggleMenu(){if(state=='menu')closeMenu();else openMenu()}
-document.getElementById('menub').onclick=e=>{toggleMenu();e.target.blur()};
+function panel(){
+ const pause=state=='menu',x0=14,w=212,h=pause?121:96,y0=Math.round((HY-h)/2),cx=W/2;
+ rc(g,PW,x0,y0,w,h);rc(g,PD,x0+1,y0+1,w-2,h-2);dth(g,x0+1,y0+1,w-2,h-2,PG);rc(g,PD,x0+4,y0+4,w-8,h-8); // frame: light edge, dithered band, dark inside
+ const by=y0+48; // board bottom: the skater is drawn at 2x
+ g.save();g.translate(cx,by);g.scale(2,2);g.drawImage(BD,-8,-6);if(FR[0].complete)g.drawImage(FR[0],-12,-26);g.restore();
+ g.font="16px 'Press Start 2P',monospace"; // skin picker: < NAME >
+ T('<',cx-66,y0+56,PW,'center');T(SKINS.length?SKINS[skin].name.toUpperCase().slice(0,8):'',cx,y0+56,PW,'center');T('>',cx+66,y0+56,PW,'center');
+ g.font=FONT;
+ if(!pause){if((tt*2|0)%2==0)T('PUSH ANY BUTTON TO START',cx,y0+80,PW,'center')}
+ else OPTS.forEach((o,i)=>{const y=y0+80+i*11,sel=i==mi;T(o,cx,y,sel?PW:PL,'center');if(sel)rc(g,PW,cx-o.length*4-7,y+3,3,3)});
+}
+/* ---------- level ---------- */
+build();reset();loadSkins();
+// Esc: pause window (the run is paused while it is open)
+function openMenu(){for(const k in keys)keys[k]=0;mi=1;state='menu'}
+function closeMenu(){for(const k in keys)keys[k]=0;state='play'}
+function toggleMenu(){if(state=='menu')closeMenu();else if(state=='play')openMenu();else if(state=='over')state='title'} // Esc: pause window during a run; after TIME UP it goes back to the start window
 cv.addEventListener('pointerdown',()=>{if(state=='title'||state=='over')start()}); // tapping the game starts it too
 // F1 help menu (pauses the game); Esc closes it first, then goes back to the main menu
 function toggleHelp(){helpOpen=!helpOpen;for(const k in keys)keys[k]=0;document.getElementById('help').hidden=!helpOpen;if(helpOpen)document.getElementById('helpx').focus()}
 addEventListener('keydown',e=>{if(e.key=='F1'){e.preventDefault();toggleHelp()}else if(e.key=='Escape'){if(helpOpen)toggleHelp();else toggleMenu()}});
-document.getElementById('helpb').onclick=e=>{toggleHelp();e.target.blur()};
 document.getElementById('helpx').onclick=()=>toggleHelp();
-{const pad=document.getElementById('pad'),setPad=on=>{pad.style.display=on?'':'none';try{localStorage.setItem('rampPad',on?1:0)}catch(e){}fit()};
- try{if(localStorage.getItem('rampPad')=='0')pad.style.display='none'}catch(e){}
- document.getElementById('padb').onclick=e=>{setPad(pad.style.display=='none');e.target.blur()}}
 let last=performance.now();
-function loop(now){if(!baked&&FR0.every(i=>i.complete&&i.naturalWidth)){bake();baked=true}const dt=Math.min(.033,(now-last)/1000);last=now;tt+=dt;pop.t+=dt;if(!helpOpen)upd(dt);draw();requestAnimationFrame(loop)}
+function loop(now){const dt=Math.min(.033,(now-last)/1000);last=now;tt+=dt;pop.t+=dt;if(!helpOpen)upd(dt);draw();requestAnimationFrame(loop)}
 addEventListener('resize',fit);fit();
 requestAnimationFrame(loop);
 </script></body></html>
