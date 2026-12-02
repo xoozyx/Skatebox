@@ -3,6 +3,9 @@ import http.server, socketserver, threading, webbrowser, os
 
 PORT = 8000
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
+import update_embed
+if update_embed.update():
+    print('Embedded images in index.html refreshed from assets/')
 
 class Handler(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *args):
