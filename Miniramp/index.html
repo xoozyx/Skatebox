@@ -385,12 +385,15 @@ function draw(){
 function setSkin(i){if(!SKINS.length)return;skin=i;const {F,B}=SKINS[i];FR=[F,F,F,F,B,B,B,B];RSB={};RSC={};gv++} // frames 0-3 front, 4-7 back (one picture each)
 function skinKey(k){if((k=='l'||k=='r')&&SKINS.length>1){setSkin((skin+(k=='r'?1:-1)+SKINS.length)%SKINS.length);try{localStorage.setItem('rampSkinName',SKINS[skin].name)}catch(e){}}}
 function loadImg(src){return new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src})}
-async function loadSkins(){ // finds the skin folders: listed by the web server if it shows folder listings, plus SKIN_LIST
+async function loadSkins(){ // finds the skin folders: listed by the web server (re-read on every page load) plus SKIN_LIST
  const names=[...SKIN_LIST],extra=[];
- try{const r=location.protocol=='file:'?null:await fetch('assets/player/');if(r&&r.ok){const t=await r.text();for(const m of t.matchAll(/href="([^"?#]*\/)"/g)){const n=decodeURIComponent(m[1].replace(/\/$/,'').split('/').pop());
-   if(n&&n!='.'&&n!='..'&&!names.some(x=>x.toLowerCase()==n.toLowerCase())&&!extra.includes(n))extra.push(n)}}}catch(e){}
+ try{if(location.protocol!='file:'){const base=new URL('assets/player/',location.href),r=await fetch(base,{cache:'no-store'});if(r.ok){const t=await r.text();
+  for(const m of t.matchAll(/href\s*=\s*["']([^"']+)["']/gi)){let u;try{u=new URL(m[1],base)}catch(e){continue}
+   if(u.search||u.hash||u.origin!=base.origin||!u.pathname.startsWith(base.pathname))continue; // only direct children of assets/player/ (any listing style: Blue/, /assets/player/Blue/, Blue ...)
+   const rest=u.pathname.slice(base.pathname.length).replace(/\/$/,'');if(!rest||rest.includes('/'))continue;
+   const n=decodeURIComponent(rest);if(!names.some(x=>x.toLowerCase()==n.toLowerCase())&&!extra.includes(n))extra.push(n)}}}}catch(e){}
  names.push(...extra.sort());
- const found=await Promise.all(names.map(async n=>{const d='assets/player/'+encodeURIComponent(n)+'/',[F,B]=await Promise.all([loadImg(d+'front.png'),loadImg(d+'back.png')]);return F&&B?{name:n,F,B}:null}));
+ const found=await Promise.all(names.map(async n=>{const d='assets/player/'+encodeURIComponent(n)+'/',[F,B]=await Promise.all([loadImg(d+'front.png'),loadImg(d+'back.png')]);return F&&B?{name:n,F,B}:null})); // folders without front.png + back.png are skipped
  SKINS=found.filter(Boolean);
  let sv='';try{sv=localStorage.getItem('rampSkinName')||''}catch(e){}
  setSkin(Math.max(0,SKINS.findIndex(x=>x.name==sv)));
@@ -422,7 +425,8 @@ function toggleHelp(){helpOpen=!helpOpen;for(const k in keys)keys[k]=0;document.
 addEventListener('keydown',e=>{if(e.key=='F1'){e.preventDefault();toggleHelp()}else if(e.key=='Escape'){if(helpOpen)toggleHelp();else toggleMenu()}});
 document.getElementById('helpx').onclick=()=>toggleHelp();
 let last=performance.now();
-function loop(now){const dt=Math.min(.033,(now-last)/1000);last=now;tt+=dt;pop.t+=dt;if(!helpOpen)upd(dt);draw();requestAnimationFrame(loop)}
+function loop(now){const dt=Math.max(0,Math.min(.033,(now-last)/1000)); // never negative (the first frame can be stamped before the page finished loading)
+ last=now;tt+=dt;pop.t+=dt;if(!helpOpen)upd(dt);draw();requestAnimationFrame(loop)}
 addEventListener('resize',fit);fit();
 requestAnimationFrame(loop);
 </script></body></html>
