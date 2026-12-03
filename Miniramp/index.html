@@ -159,10 +159,10 @@ function upd(dt){const p=P;
  }
 }
 
-/* ---------- player skins: every folder assets/player/<Name>/ holding front.png + back.png (24x24) is a skin named <Name> ---------- */
+/* ---------- player skins: the names listed in assets/player/outfits.txt, each a folder assets/player/<Name>/ with front.png + back.png (24x24) ---------- */
 const BLANK=document.createElement('canvas');BLANK.width=BLANK.height=24;BLANK.complete=true; // shown for the split second before the skins have loaded
 let FR=Array(8).fill(BLANK),SKINS=[],skin=0; // SKINS: [{name,F,B}]
-const SKIN_LIST=['Blue','Orange','Purple','Red']; // folders to try when the server cannot list assets/player/ (for example when index.html is opened from disk)
+const SKIN_LIST=['Blue','Orange','Purple','Red']; // used only when assets/player/outfits.txt can't be read (index.html opened from disk)
 function bf(p){return (p.air&&!p.stall?0:(tt/.125|0)%4)+(p.back?4:0)} // frame to draw: front 0-3, back 4-7
 const PC={D:PD,G:PG,L:PL,W:PW};
 function mk(rows){const c=document.createElement('canvas');c.width=rows[0].length;c.height=rows.length;const x=c.getContext('2d');
@@ -385,15 +385,12 @@ function draw(){
 function setSkin(i){if(!SKINS.length)return;skin=i;const {F,B}=SKINS[i];FR=[F,F,F,F,B,B,B,B];RSB={};RSC={};gv++} // frames 0-3 front, 4-7 back (one picture each)
 function skinKey(k){if((k=='l'||k=='r')&&SKINS.length>1){setSkin((skin+(k=='r'?1:-1)+SKINS.length)%SKINS.length);try{localStorage.setItem('rampSkinName',SKINS[skin].name)}catch(e){}}}
 function loadImg(src){return new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src})}
-async function loadSkins(){ // finds the skin folders: listed by the web server (re-read on every page load) plus SKIN_LIST
- const names=[...SKIN_LIST],extra=[];
- try{if(location.protocol!='file:'){const base=new URL('assets/player/',location.href),r=await fetch(base,{cache:'no-store'});if(r.ok){const t=await r.text();
-  for(const m of t.matchAll(/href\s*=\s*["']([^"']+)["']/gi)){let u;try{u=new URL(m[1],base)}catch(e){continue}
-   if(u.search||u.hash||u.origin!=base.origin||!u.pathname.startsWith(base.pathname))continue; // only direct children of assets/player/ (any listing style: Blue/, /assets/player/Blue/, Blue ...)
-   const rest=u.pathname.slice(base.pathname.length).replace(/\/$/,'');if(!rest||rest.includes('/'))continue;
-   const n=decodeURIComponent(rest);if(!names.some(x=>x.toLowerCase()==n.toLowerCase())&&!extra.includes(n))extra.push(n)}}}}catch(e){}
- names.push(...extra.sort());
- const found=await Promise.all(names.map(async n=>{const d='assets/player/'+encodeURIComponent(n)+'/',[F,B]=await Promise.all([loadImg(d+'front.png'),loadImg(d+'back.png')]);return F&&B?{name:n,F,B}:null})); // folders without front.png + back.png are skipped
+async function loadSkins(){ // skins = the lines of assets/player/outfits.txt; each name is a folder assets/player/<Name>/ with front.png + back.png
+ let names=null;
+ try{if(location.protocol!='file:'){const r=await fetch('assets/player/outfits.txt',{cache:'no-store'});if(r.ok)names=(await r.text()).split(/\r?\n/).map(l=>l.trim()).filter(l=>l&&l[0]!='#')}}catch(e){}
+ if(!names||!names.length)names=SKIN_LIST; // outfits.txt can't be read when index.html is opened from disk
+ names=names.filter((n,i)=>names.findIndex(x=>x.toLowerCase()==n.toLowerCase())==i);
+ const found=await Promise.all(names.map(async n=>{const d='assets/player/'+encodeURIComponent(n)+'/',[F,B]=await Promise.all([loadImg(d+'front.png'),loadImg(d+'back.png')]);return F&&B?{name:n,F,B}:null})); // a name without a folder holding front.png + back.png is skipped
  SKINS=found.filter(Boolean);
  let sv='';try{sv=localStorage.getItem('rampSkinName')||''}catch(e){}
  setSkin(Math.max(0,SKINS.findIndex(x=>x.name==sv)));
