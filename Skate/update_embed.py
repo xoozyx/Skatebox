@@ -25,7 +25,7 @@ def update(folder=None):
     folder = folder or os.path.dirname(os.path.abspath(__file__))
     html = os.path.join(folder, 'index.html')
     assets = os.path.join(folder, 'assets')
-    files = sorted(glob.glob(os.path.join(assets, '*.png'))) + sorted(glob.glob(os.path.join(assets, 'levels', '**', '*.png'), recursive=True)) + sorted(glob.glob(os.path.join(assets, 'Player', '**', '*.png'), recursive=True))
+    files = sorted(glob.glob(os.path.join(assets, '*.png'))) + sorted(glob.glob(os.path.join(assets, 'levels', '**', '*.png'), recursive=True)) + sorted(glob.glob(os.path.join(assets, 'Player', '**', '*.png'), recursive=True)) + sorted(glob.glob(os.path.join(assets, 'GUI', '*.png'))) + sorted(glob.glob(os.path.join(assets, 'Vehicles', '*.png')))
     d = {os.path.relpath(f, assets).replace(os.sep, '/'): 'data:image/png;base64,' + base64.b64encode(open(f, 'rb').read()).decode() for f in files}
     new = {'const EMB=': 'const EMB=' + json.dumps(d, separators=(',', ':')) + ';',
            'const PLAYER_OPTS=': 'const PLAYER_OPTS=' + json.dumps(player_opts(assets), separators=(',', ':')) + '; // how many options each layer has: written by update_embed.py from the files in assets/Player/'}
