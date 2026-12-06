@@ -383,7 +383,7 @@ loadLocation('hub');reset();
 
 function startFlip(k){k=typeof k==='string'?k:'kick';P.trick=k;P.fdur=k==='shove'?.38:FLIPT;P.flip=0;if(P.jump)P.jump.trick=k;beep(k==='shove'?400:k==='heel'?600:520,.14,'square',.03,k==='heel'?-200:260)}
 function puddleSlip(){if(P.walk||!LOC)return false; // on a board: a puddle on the ground or a snowy spot makes the wheels slip
- if(LOC.rain&&!P.lv&&inPud(P.x,P.y)){bail();popup('SLIPPED ON A PUDDLE!','#ff6a5c');sprayDrops(P.x,P.y,10,44,Math.sign(P.vx));ripple(P.x,P.y,true);noiseSnd(.18,.08,1800,'bandpass');return true}
+ if(LOC.rain&&!P.lv&&inPud(P.x,P.y)){bail();popup('SLIPPED ON A PUDDLE!','#ff6a5c');sprayDrops(P.x,P.y,10,44,Math.sign(P.vx));splashWater(P.x,P.y,22,60,P.vx,P.vy);ripple(P.x,P.y,true);noiseSnd(.18,.08,1800,'bandpass');return true}
  if(snowAt(P.x,P.y)){bail();popup('SLIPPED ON THE SNOW!','#ff6a5c');snowPuff(P.x,P.y,12);noiseSnd(.16,.05,1100,'lowpass');return true}
  return false}
 function launch(vz,o){if(!o.kicker&&!o.qp&&puddleSlip())return; // popping an ollie / flip off a puddle: the wheels slip, you bail
@@ -500,23 +500,25 @@ function land(g){
  hud();P.jump=null}
 
 function update(dt){
- const was=P.state;T+=dt;{const nh=dayH+dt/DAYSEC;if(nh>=24)dayN++;dayH=nh%24}{const mn=Math.floor(dayH*60);if(mn!==dayMin){dayMin=mn;$('tm').textContent=clockText()}}fxUpdate(dt);checkExits();updateTraffic(dt);rainUpdate(dt);snowUpdate(dt);for(const k of['ollieBuf','flipBuf','grindBuf','grabBuf','grabMin','crouch','land'])P[k]=Math.max(0,P[k]-dt);
+ const was=P.state;T+=dt;{const nh=dayH+dt/DAYSEC;if(nh>=24)dayN++;dayH=nh%24}{const mn=Math.floor(dayH*60);if(mn!==dayMin){dayMin=mn;$('tm').textContent=clockText()}}fxUpdate(dt);checkExits();updateTraffic(dt);rainUpdate(dt);snowUpdate(dt);coldUpdate(dt);for(const k of['ollieBuf','flipBuf','grindBuf','grabBuf','grabMin','crouch','land'])P[k]=Math.max(0,P[k]-dt);
  if(P.state==='air'&&P.flip>=0){P.flip+=dt/P.fdur;if(P.flip>=1){P.flip=-1;P.flipDone=true}}
  if(P.state==='ground'){
   if(P.grindBuf>0&&(tryGrind()||tryStall()))P.grindBuf=0;
  }
+ P.slick=(P.slick||0)+((P.state==='ground'&&snowAt(P.x,P.y,true)?1:0)-(P.slick||0))*Math.min(1,dt*6); // 0..1: how much snow is under you, eased in and out (snow = less grip: you slide)
  if(P.state==='ground'&&!P.walk){
   const onK=P.z>2?kOn(P.x,P.y):null,onQ=P.z>2?qOn(P.x,P.y):null;
   let H=null;{const now=performance.now();for(let i=held.length-1;i>=0;i--){const n=held[i];if(now-dirT[n]>=TURN_DELAY&&used[n]!==dirT[n]){H=DIRS[n];break}}}
-  let s=Math.hypot(P.vx,P.vy),push=false;
+  let s=Math.hypot(P.vx,P.vy),push=false,skid=false;const bf=1-.65*P.slick,cf=1-.4*P.slick; // grip left when braking / coasting
   if(H){
    let dot=H[0]*P.dir.x+H[1]*P.dir.y; // 1 = same way, 0 = side (steer), -1 = opposite (brake)
    if(dot===-1&&s<4){P.dir={x:H[0],y:H[1]};s=0;dot=1} // stopped: swing around and push off
-   if(dot===0){P.dir={x:H[0],y:H[1]};dot=1}            // steer: turn 90 degrees, keep speed
-   if(dot===1){if(s<capNow()){s=Math.min(capNow(),s+ACC*dt);push=true}}
-   else s=Math.max(0,s-BRAKE*dt);                       // braking
-  }else s=Math.max(0,s-FRIC*dt);                        // coasting
+   if(dot===0){P.dir={x:H[0],y:H[1]};dot=1;skid=true}    // steer: turn 90 degrees, keep speed
+   if(dot===1){if(s<capNow()){s=Math.min(capNow(),s+ACC*(1-.3*P.slick)*dt);push=true}}
+   else{s=Math.max(0,s-BRAKE*bf*dt);skid=true}           // braking: on snow it takes much longer to stop
+  }else s=Math.max(0,s-FRIC*cf*dt);                     // coasting: on snow you keep gliding
   if(s>capNow())s=Math.max(capNow(),s-FRIC*2*dt);
+  if(skid&&P.slick>.4&&s>25){P.skT=(P.skT||0)-dt;if(P.skT<=0){P.skT=.05;snowPuff(P.x-P.dir.x*3,P.y-P.z,2);if(Math.random()<.2)noiseSnd(.1,.02,3800,'highpass')}} // snow sprays up when you brake or turn on it
   {const q=qAt(P.x,P.y);
    if(q){if(!P.inQ){P.inQ=q;P.qSp=(P.dir.x*q.dir>0&&s>20)?s:0}} // rolling into a quarter pipe: remember how fast you came in
    else if(P.inQ){const q0=P.inQ;P.inQ=null;if(P.qSp>0&&P.dir.x*q0.dir<0)s=Math.max(s,P.qSp);P.qSp=0} // rolling out of it: you leave as fast as you came in
@@ -539,7 +541,8 @@ function update(dt){
   if(s>=TRAIL_MIN){P.trT-=dt;if(P.trT<=0){P.trT=.03;FX.push({k:'t',x:P.x-P.dir.x*3,y:P.y-P.z-1-P.dir.y*3,vx:0,vy:0,t:0,life:.28,sz:1})}} // trail behind the board
  }else if(P.state==='ground'){ // walking on foot: direct 8-way movement
   const ax=(held.includes('right')?1:0)-(held.includes('left')?1:0),ay=(held.includes('down')?1:0)-(held.includes('up')?1:0),al=Math.hypot(ax,ay);
-  const ws=P.carry?WALK*.7:WALK;P.vx=al?ax/al*ws:0;P.vy=al?ay/al*ws:0;if(ax)P.face=ax;if(ay)P.wview=ay<0?'back':'front';else if(ax)P.wview='front';
+  const ws=P.carry?WALK*.7:WALK;{const tx=al?ax/al*ws:0,ty=al?ay/al*ws:0,k=P.slick>.01?Math.min(1,dt*(60*(1-P.slick)+3.2*P.slick)):1;P.vx+=(tx-P.vx)*k;P.vy+=(ty-P.vy)*k} // on snow you can't stop or turn at once: you slide a little
+  if(ax)P.face=ax;if(ay)P.wview=ay<0?'back':'front';else if(ax)P.wview='front';
   let nx=P.x+P.vx*dt,c=clamp(nx,XMIN,XMAX);nx=c;if(stepH(nx,P.y)-P.z>stepMax(P.vx*dt))nx=P.x;P.x=nx;
   let ny=P.y+P.vy*dt;c=clamp(ny,YMIN,YMAX);ny=c;if(stepH(P.x,ny)-P.z>stepMax(P.vy*dt))ny=P.y;P.y=ny;
   glueLevel(true);const g=groundH(P.x,P.y);
@@ -730,6 +733,10 @@ function puddleWet(p){let w=0;if(WX==='snow'){const c=cyc();if(c>=MELT_START){ /
  return Math.max(RN.k,w)}
 function ripple(x,y,big,delay){if(SPL.length<260)SPL.push({x,y,t:-(delay||0),life:big?.55:.28,r:big?5:2.2})} // delay: seconds before the ring starts
 function sprayDrops(x,y,n,pw,dir){for(let i=0;i<n;i++)FX.push({k:'d',c:Math.random()<.4?'#ffffff':'#bcdcee',x:x+(Math.random()-.5)*5,y:y-1,vx:(dir||0)*pw*.5+(Math.random()-.5)*pw,vy:-(14+Math.random()*pw*1.3),t:0,life:.22+Math.random()*.22,sz:1})}
+const WCOL=['#ffffff','#e4f3fb','#b9dcf0','#8cc0e0'];
+function splashWater(x,y,n,sp,vx,vy){if(FX.length>900)return; // n drops thrown in all directions (flat on the ground, up in the air), carrying some of the speed of whoever made the splash
+ for(let i=0;i<n;i++){const a=Math.random()*6.283,v=sp*(.25+Math.random()*.75),big=Math.random()<.18;
+  FX.push({k:'w',c:WCOL[Math.random()*4|0],x:x+(Math.random()-.5)*4,y:y+(Math.random()-.5)*2,z:1+Math.random()*2,vx:Math.cos(a)*v+vx*.3,vy:Math.sin(a)*v*.5+vy*.3,vz:28+Math.random()*sp*1.5,t:0,life:2,sz:big?2:1,rip:Math.random()<.35})}}
 function rainUpdate(dt){
  RN.k=clamp(RN.k+(rainWanted()?dt*.5:-dt*.5),0,1);rainAmbient(RN.k*(LOC&&LOC.rain?1:.2));
  for(const p of PUD)p.wet=puddleWet(p);
@@ -750,10 +757,10 @@ function puddleLife(dt){ // ripples, and the puddles themselves (rain or meltwat
  const air=P.state==='air'||P.z>3;RN.stepT-=dt;
  for(const pd of PUD)if(pd.cd>0)pd.cd-=dt;
  if(!P.lv){const pd=inPud(P.x,P.y);
-  if(pd&&RN.pz>3&&!air&&P.state!=='air'){sprayDrops(P.x,P.y,12,48,0);ripple(P.x,P.y,true);ripple(P.x-4,P.y+1,true);noiseSnd(.2,.09,1800,'bandpass');beep(210,.07,'sine',.03,-90)}
+  if(pd&&RN.pa&&P.state!=='air'){sprayDrops(P.x,P.y,12,48,0);splashWater(P.x,P.y,30,68,P.vx,P.vy);for(let k=0;k<3;k++)ripple(P.x+(Math.random()-.5)*8,P.y+(Math.random()-.5)*2,true,k*.1);ripple(pd.x,pd.y,true,.15);noiseSnd(.28,.12,1500,'bandpass');beep(210,.07,'sine',.03,-90)} // jumping into a puddle: a crown of drops, rings spreading over the puddle
   else if(pd&&!air&&(P.state==='ground'||P.state==='bail')&&RN.stepT<=0){const sp=Math.hypot(P.vx,P.vy);
-   if(sp>9){RN.stepT=P.walk?.22:.11;sprayDrops(P.x,P.y,P.walk?2:3,10+sp*.45,Math.sign(P.vx));ripple(P.x,P.y,sp>40);noiseSnd(.09,.03+Math.min(.04,sp*.0004),2600,'bandpass')}}}
- RN.pz=P.z;
+   if(sp>9){RN.stepT=P.walk?.22:.09;sprayDrops(P.x,P.y,P.walk?2:3,10+sp*.45,Math.sign(P.vx));splashWater(P.x,P.y,P.walk?4:Math.round(5+sp/16),18+sp*.35,P.vx,P.vy);ripple(P.x,P.y,sp>40);if(sp>40)ripple(P.x-Math.sign(P.vx)*5,P.y,true,.08);noiseSnd(.09,.03+Math.min(.04,sp*.0004),2600,'bandpass')}}}
+ RN.pz=P.z;RN.pa=P.state==='air'; // pa: you were in the air last frame
  carPuddles(dt);
  // while the snow melts and for a while after, drops fall from the roofs into the puddles (small rings and a plink)
  const c=cyc();if(WX==='snow'&&c>=MELT_START&&c<MELT_START+MELT_HOURS+4){SN.dripT-=dt;if(SN.dripT<=0){SN.dripT=.25+Math.random()*.7;const vis=PUD.filter(q=>q.wet>.4);
@@ -762,9 +769,9 @@ function puddleLife(dt){ // ripples, and the puddles themselves (rain or meltwat
 function carPuddles(dt){if(!PUD.length)return; // cars splash: when the front wheels enter a puddle, all the way through it, and a big splash with rings after the rear wheels leave it
  for(const c of CARS){if(c.state==='wait'||c.v<20){c.fIn=c.rIn=false;continue}
   const fx=c.dir>0?c.x+31:c.x+5,rx=c.dir>0?c.x+7:c.x+29,wp=x=>inPud(x,c.yb-2)||inPud(x,c.yb-8),pf=wp(fx),pr=wp(rx);c.sp=(c.sp||0)-dt;
-  if(pf&&!c.fIn){sprayDrops(fx,c.yb-4,10,56,c.dir);ripple(fx,c.yb-5,true);noiseSnd(.18,.07,1900,'bandpass')}
-  if((pf||pr)&&c.sp<=0){c.sp=.07;const wx=pf?fx:rx;sprayDrops(wx,c.yb-3,3,34,-c.dir*.6);if(Math.random()<.5)ripple(wx,c.yb-5,false)}
-  if(c.rIn&&!pr&&!pf&&c.pd){const pd=c.pd;sprayDrops(rx-c.dir*3,c.yb-3,16,64,-c.dir);for(let k=0;k<3;k++)ripple(pd.x+(Math.random()-.5)*pd.rx*1.3,pd.y+(Math.random()-.5)*pd.ry,true,k*.13);noiseSnd(.3,.09,1100,'bandpass');beep(170,.08,'sine',.03,-60)}
+  if(pf&&!c.fIn){sprayDrops(fx,c.yb-4,10,56,c.dir);splashWater(fx,c.yb-4,20,52,c.dir*c.v*1.6,0);ripple(fx,c.yb-5,true);ripple(fx+c.dir*6,c.yb-4,true,.1);noiseSnd(.2,.09,1900,'bandpass')}
+  if((pf||pr)&&c.sp<=0){c.sp=.06;const wx=pf?fx:rx;sprayDrops(wx,c.yb-3,3,34,-c.dir*.6);splashWater(wx,c.yb-3,6,34,-c.dir*c.v*.6,0);if(Math.random()<.5)ripple(wx,c.yb-5,false)}
+  if(c.rIn&&!pr&&!pf&&c.pd){const pd=c.pd;sprayDrops(rx-c.dir*3,c.yb-3,16,64,-c.dir);splashWater(rx-c.dir*3,c.yb-3,30,58,-c.dir*c.v*1.4,0);for(let k=0;k<3;k++)ripple(pd.x+(Math.random()-.5)*pd.rx*1.3,pd.y+(Math.random()-.5)*pd.ry,true,k*.13);noiseSnd(.3,.09,1100,'bandpass');beep(170,.08,'sine',.03,-60)}
   if(pr)c.pd=pr;c.fIn=!!pf;c.rIn=!!pr}}
 function thunder(){noiseSnd(.5,.2,420,'lowpass');noiseSnd(2.2,.26,150,'lowpass',.05);noiseSnd(1.6,.16,70,'lowpass',.4)}
 function strikeLightning(){const cx=camX===null?0:camX,cy=camY===null?0:camY,bolt=Math.random()<.7?[]:null;
@@ -825,7 +832,7 @@ function snowCaps(p){ // the caps of one object (the pixels of Level_<name>_weat
  if(!p.sn){let x0=1e9,y0=1e9,x1=-1,y1=-1;for(const q of p.caps){x0=Math.min(x0,q[0]);y0=Math.min(y0,q[1]);x1=Math.max(x1,q[0]);y1=Math.max(y1,q[1])}p.sx=x0;p.sy=y0;p.sn=mkc(x1-x0+1,y1-y0+1);p.snRev=-2}
  if(p.snRev!==SN.rev){const g=p.sn.getContext('2d'),c=SN.cover*1.15;g.clearRect(0,0,p.sn.width,p.sn.height);for(const q of p.caps)if(q[2]<c){g.fillStyle=CAPS[q[3]];g.fillRect(q[0]-p.sx,q[1]-p.sy,1,1)}p.snRev=SN.rev}
  ctx.drawImage(p.sn,p.sx,p.sy)}
-function snowAt(x,y){if(!LOC||!LOC.snow||!SN.thr||SN.cover<.05)return false;const px=Math.floor(x),py=Math.floor(y);if(px<0||py<0||px>=SN.w||py>=SN.h)return false;const i=py*SN.w+px;return SN.floor[i]===1&&SN.thr[i]<SN.cover*SNOW_MAX&&!SN.trk[i]} // a track is pressed down and bare: not slippery
+function snowAt(x,y,anyTrack){if(!LOC||!LOC.snow||!SN.thr||SN.cover<.05)return false;const px=Math.floor(x),py=Math.floor(y);if(px<0||py<0||px>=SN.w||py>=SN.h)return false;const i=py*SN.w+px;return SN.floor[i]===1&&SN.thr[i]<SN.cover*SNOW_MAX&&(anyTrack||!SN.trk[i])} // a track is pressed down and bare: not slippery
 function snowPuff(x,y,n){for(let i=0;i<n;i++)FX.push({k:'d',c:Math.random()<.5?'#ffffff':'#d3e2f2',x:x+(Math.random()-.5)*6,y:y-1,vx:(Math.random()-.5)*34,vy:-(8+Math.random()*26),t:0,life:.28+Math.random()*.3,sz:Math.random()<.35?2:1})}
 function trackPx(x,y,kind){const px=Math.round(x),py=Math.round(y);if(px<0||py<0||px>=SN.w||py>=SN.h)return;const i=py*SN.w+px;
  if(!SN.floor[i]||SN.cap[i]||SN.trk[i]||(kind===2&&RDMASK&&!RDMASK[i])||SN.thr[i]>=SN.cover*SNOW_MAX)return; // only where there is snow to press
@@ -846,6 +853,13 @@ function trackUpdate(dt){
  // cars: two wide (2 px) lines of tyre tracks behind them
  for(const c of CARS){if(c.state==='wait'||c.v<8){c.lx=null;continue}const rx=c.dir>0?c.x+4:c.x+34;
   if(c.lx!=null&&Math.abs(rx-c.lx)<20)for(const yy of[c.yb-9,c.yb-8,c.yb-2,c.yb-1])trackLine(c.lx,yy,rx,yy,2);c.lx=rx}}
+function coldUpdate(dt){if(!LOC||!LOC.snow||SN.cover<.08||FX.length>700)return; // it is cold while snow lies: you breathe out white clouds and cars puff steam from the exhaust
+ P.brT=(P.brT===undefined?1:P.brT)-dt;
+ if(P.brT<=0){const sp=Math.hypot(P.vx,P.vy);P.brT=1.6-Math.min(.6,sp/110)+Math.random()*.7; // out of breath faster when you go fast
+  const hx=(!P.walk&&!P.dir.x)?0:(P.face||1),mx=P.x+hx*3,my=P.y-P.z-((P.bz||0)-(P.bv||0))-(P.walk?9:10);
+  for(let k=0;k<3;k++)FX.push({k:'b',top:1,c:'#c4d7e8',x:mx,y:my,vx:hx*9-P.vx*.3+(Math.random()-.5)*3,vy:-(4+Math.random()*4)-P.vy*.1,t:-k*.07,life:.9+Math.random()*.4,r0:.9,r1:2.6+k*.6,a:.95})}
+ for(const c of CARS){c.stT=(c.stT||0)-dt;if(c.stT>0)continue;const moving=c.state!=='wait';c.stT=moving?.08+Math.random()*.06:.3+Math.random()*.2;
+  FX.push({k:'b',c:'#b3c7da',x:c.dir>0?c.x+3:c.x+35,y:c.yb-6,vx:-c.dir*(5+c.v*.3)+(Math.random()-.5)*4,vy:-(4+Math.random()*6),t:0,life:1+Math.random()*.7,r0:1,r1:moving?3.8:2.8,a:.8})}}
 let SAMB=null;
 function snowAmbient(k,gust){try{if(!AC){if(!(navigator.userActivation&&navigator.userActivation.hasBeenActive)||k<.02)return;AC=new(window.AudioContext||window.webkitAudioContext)()}
  if(AC.state==='suspended')AC.resume().catch(()=>{});
@@ -879,9 +893,16 @@ function drawSnow(dn){if(SN.k<=0)return;ctx.fillStyle='#ffffff';
 function puff(x,y,imp){const n=clamp(Math.round(imp/45),2,7);
  for(let i=0;i<n;i++){const d=(i/(n-1)-.5)*2;FX.push({k:'d',x:x+d*3,y:y-1,vx:d*(18+imp*.08)+(Math.random()-.5)*6,vy:-(4+Math.random()*9),t:0,life:.35+Math.random()*.2,sz:2})}}
 function fxUpdate(dt){for(let i=FX.length-1;i>=0;i--){const p=FX[i];p.t+=dt;if(p.t>=p.life){FX.splice(i,1);continue}
+ if(p.t<0)continue; // delayed puff
+ if(p.k==='w'){p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;p.vz-=320*dt;if(p.z<=0){if(p.rip)ripple(p.x,p.y,false);FX.splice(i,1)}continue} // water drop: flies in an arc and lands
+ if(p.k==='b'){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=Math.pow(.25,dt);p.vy*=Math.pow(.6,dt);continue} // breath / steam: drifts, slows down, grows
  p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=Math.pow(.02,dt);p.vy*=Math.pow(.05,dt)}}
-function drawFX(){
- for(const p of FX){ctx.fillStyle=p.c||'#e0f8cf';const a=1-p.t/p.life;ctx.globalAlpha=Math.min(1,a*1.2)*(p.k==='t'?.8:.9);const s=p.sz>1&&a<.5?1:p.sz;ctx.fillRect(Math.round(p.x),Math.round(p.y),s,s)}
+function drawFX(top){ // top: draw only the effects that go in front of the riders and cars (cold breath); false: all the others
+ for(const p of FX){if(p.t<0||!!p.top!==!!top)continue;
+  if(p.k==='b'){const f=p.t/p.life,r=Math.round(p.r0+(p.r1-p.r0)*f),x=Math.round(p.x),y=Math.round(p.y);ctx.fillStyle=p.c;ctx.globalAlpha=(p.a||.5)*(1-f)*Math.min(1,p.t*8+.25); // a soft round blob that grows and fades
+   if(r<1)ctx.fillRect(x,y,1,1);else{ctx.fillRect(x-r,y-r+1,2*r+1,2*r-1);ctx.fillRect(x-r+1,y-r,2*r-1,2*r+1)}continue}
+  if(p.k==='w'){ctx.fillStyle=p.c;ctx.globalAlpha=.92;ctx.fillRect(Math.round(p.x),Math.round(p.y-p.z),p.sz,p.sz);continue}
+  ctx.fillStyle=p.c||'#e0f8cf';const a=1-p.t/p.life;ctx.globalAlpha=Math.min(1,a*1.2)*(p.k==='t'?.8:.9);const s=p.sz>1&&a<.5?1:p.sz;ctx.fillRect(Math.round(p.x),Math.round(p.y),s,s)}
  ctx.globalAlpha=1}
 
 function drawRail(l){
@@ -928,11 +949,12 @@ function draw(){
  for(const k of K)if(P.y>=k.y+14)drawK(k); // kickers behind the player
  for(const l of LEDGES)if(P.y>=l.y+LD/2)drawLedge(l);
  for(const q of Q)if(P.y>=q.y)drawQP(q);
- drawFX();
+ drawFX(false);
  drawObjects();
  for(const l of LEDGES)if(P.y<l.y+LD/2)drawLedge(l);
  for(const q of Q)if(P.y<q.y)drawQP(q);
  for(const k of K)if(P.y<k.y+14)drawK(k);  // kickers in front of the player
+ drawFX(true); // cold breath: over the rider
  const dn=LOC.daynight?nightAmt(dayH):0,rk=LOC.rain?RN.k:0,sk=LOC.snow?SN.k:0;
  if(dn>.004||rk>.01||sk>.01){const tc=dayTint(dn),oc=[1-.33*rk-.17*sk,1-.27*rk-.12*sk,1-.18*rk-.05*sk]; // evening / night darkens the whole scene (riders and cars too); rain adds a grey-blue overcast
   ctx.globalCompositeOperation='multiply';ctx.fillStyle='rgb('+Math.round(tc[0]*oc[0])+','+Math.round(tc[1]*oc[1])+','+Math.round(tc[2]*oc[2])+')';ctx.fillRect(0,0,WW,WH);ctx.globalCompositeOperation='source-over'}
