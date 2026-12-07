@@ -49,7 +49,7 @@ canvas{image-rendering:pixelated;image-rendering:crisp-edges}
 <button id="btn-opt" class="gb" tabindex="-1" title="Options (coming soon)"><img alt="Options"></button><button id="btn-chat" class="gb" tabindex="-1" title="Chat (coming soon)"><img alt="Chat"></button>
 <div id="hud"><span>SCORE <b id="sc">0</b></span><span>COMBO <b id="cb">x1</b></span><span>BEST AIR <b id="ba">0</b></span><span>MODE <b id="md">RIDE</b></span><span>STANCE <b id="st">REGULAR</b></span><span>PLAYERS <b id="pl">1</b></span><span>TIME <b id="tm">D1 12:00</b></span></div>
 </div>
-<div id="help">Arrows: hold to push off, tap a side arrow to steer, hold the opposite arrow to brake &middot; S: ollie &middot; A: kickflip (A+&uarr; heelflip, A+&darr; pop shove-it) &middot; D: grab (tap it on the ground or in the air, hold to keep it) &middot; W: 50-50 grind (W+&uarr; nosegrind, W+&darr; 5-0), press near a ledge &middot; Q: ride / walk (on foot: arrows move, S jumps, E picks up / puts down a kicker; you hold it on the side you're facing) &middot; ENTER: skate shop (or E at the shop door in the hub) &middot; R: reset<br>Ride left into a kicker and press S or A just before the lip for extra pop. Rails grind like ledges. Near a quarter pipe's lip, W is a rock to fakie (W+Left nose stall, W+Right tail stall, W+Up axle stall, W+Down FS axle stall); hold W to hold a stall, S pops you out. Hit a quarter pipe fast enough and you launch off its lip. Spins need S: press S together with Up (frontside) or Down (backside) to spin 180, keep holding the arrow to go on to 360, 540, 720 and 900. Land flips and spins cleanly or you bail! An odd spin (180, 540, 900) switches your stance: you ride with your back to the camera and tricks get SWITCH in front of their names.</div>
+<div id="help">Arrows: hold to push off, tap a side arrow to steer, hold the opposite arrow to brake &middot; S: ollie &middot; A: kickflip (A+&uarr; heelflip, A+&darr; pop shove-it) &middot; D: grab (tap it on the ground or in the air, hold to keep it) &middot; W: 50-50 grind (W+&uarr; nosegrind, W+&darr; 5-0), press near a ledge &middot; Q: ride / walk (in the air on the board it cancels the trick and you land on foot; on foot: arrows move, S jumps and Q in the air is a CAVEMAN: you draw a skateboard and land on it rolling, E picks up / puts down a kicker; you hold it on the side you're facing) &middot; ENTER: skate shop (or E at the shop door in the hub) &middot; R: reset<br>Ride left into a kicker and press S or A just before the lip for extra pop. Rails grind like ledges. Near a quarter pipe's lip, W is a rock to fakie (W+Left nose stall, W+Right tail stall, W+Up axle stall, W+Down FS axle stall); hold W to hold a stall, S pops you out. Hit a quarter pipe fast enough and you launch off its lip. Spins need S: press S together with Up (frontside) or Down (backside) to spin 180, keep holding the arrow to go on to 360, 540, 720 and 900. Land flips and spins cleanly or you bail! An odd spin (180, 540, 900) switches your stance: you ride with your back to the camera and tricks get SWITCH in front of their names.</div>
 <div id="pad"><div class="grp"><span></span><button data-k="up">&uarr;</button><span></span><button data-k="left">&larr;</button><button data-k="down">&darr;</button><button data-k="right">&rarr;</button></div>
 <div class="grp" style="grid-template-columns:repeat(2,84px)"><button data-a="o">OLLIE</button><button data-a="f">FLIP</button><button data-a="g">GRAB</button><button data-a="w">GRIND</button><button data-a="q">WALK</button><button data-a="e">E</button><button data-a="s">SHOP</button></div></div>
 <script src="firebase-config.js"></script>
@@ -498,7 +498,16 @@ function moveCarried(dt){const k=P.carry;k.dir=P.face; // held on the side you f
  // kicker keeps its offset from the player; the player is held back at the world edge
  const kx=clamp(Math.round(P.x+P.cox),14,WW-26),ky=clamp(Math.round(P.y+P.coy),14,WH-38);
  P.x=kx-P.cox;P.y=ky-P.coy;k.x=kx;k.y=ky}
-function toggleWalk(){if(P.state!=='ground')return;if(P.walk&&MASK&&MASK[(P.y|0)*MW+(P.x|0)]===2){popup('WALK ONLY HERE','#e8b300');return} // no skateboard in walk-only areas
+const CAVESP=50,CAVEPTS=100; // caveman: speed you land on the board with, points
+function caveman(){ // on foot, in the air (S hop or off an edge): Q draws a skateboard under your feet and you land on it rolling
+ if(MASK&&MASK[(P.y|0)*MW+(P.x|0)]===2){popup('WALK ONLY HERE','#e8b300');return}
+ const n=held.length?held[held.length-1]:null,H=n?DIRS[n]:[P.face>0?1:-1,0]; // roll the way an arrow is held, else the way you face
+ P.walk=false;P.fakie=false;P.dir={x:H[0],y:H[1]};if(H[0])P.face=H[0];P.vx=P.dir.x*CAVESP;P.vy=P.dir.y*CAVESP;P.jump.caveman=true;P.ollieBuf=P.flipBuf=P.grindBuf=0;hud();beep(440,.07,'square',.04,160)}
+function stepOff(){ // riding, in the air (ollie, flip, spin, grab, a ramp launch...): Q cancels the trick and you come down on foot with the board in your hand: no points, no bail
+ P.walk=true;P.wview='front';P.flip=-1;P.flipDone=false;P.spin=P.spinTarget=0;P.grabbing=false;P.grabMin=0;P.inQ=null;P.qSp=0;P.ollieBuf=P.flipBuf=P.grindBuf=0;hud();beep(330,.08,'square',.04,-80)}
+function toggleWalk(){if(P.state==='air'&&!P.walk){stepOff();return}
+ if(P.state==='air'&&P.walk&&!P.carry&&P.jump&&!P.jump.caveman){caveman();return}
+ if(P.state!=='ground')return;if(P.walk&&MASK&&MASK[(P.y|0)*MW+(P.x|0)]===2){popup('WALK ONLY HERE','#e8b300');return} // no skateboard in walk-only areas
 if(P.carry)dropCarry();P.walk=!P.walk;P.vx=P.vy=0;P.bob=0;P.ollieBuf=P.flipBuf=P.grindBuf=0;hud();beep(P.walk?330:220,.08,'square',.04,P.walk?-80:120)}
 const airLeft=()=>(P.vz+Math.sqrt(Math.max(0,P.vz*P.vz+2*G*(P.z-groundH(P.x,P.y)))))/G; // seconds of air left
 const spinPop=()=>popup((P.spinDir>0?'FS ':'BS ')+P.spinTarget,'#e8b300');
@@ -507,24 +516,28 @@ function startSpin(n){if(P.spinTarget>0||airLeft()<.2)return; // Up = frontside,
 function recentArrow(){const now=performance.now();let k=null,bt=-1; // Up/Down pressed within the last 120 ms and still held
  for(const n of['up','down'])if(held.includes(n)&&now-(dirT[n]||0)<120&&dirT[n]>bt){bt=dirT[n];k=n}return k}
 const capNow=()=>P.dir.y?PUSHMAX*VERT:PUSHMAX; // top riding speed: 50% lower when heading up or down
-function bail(){P.inQ=null;P.qSp=0;P.spin=P.spinTarget=0;P.state='bail';P.bail=.9;P.vz=70;P.flip=-1;P.flipDone=false;combo=1;lastLand=-9;hud();popup('BAIL!','#ff6a5c');beep(130,.3,'sawtooth',.06,-80);
+function bail(){P.bo=(P.state==='grind'||P.state==='stall'||P.dir.x)?'h':'v';P.inQ=null; // P.bo: the board that runs off is the one you were riding (sideways or up/down)
+ P.qSp=0;P.spin=P.spinTarget=0;P.state='bail';P.bail=.9;P.vz=70;P.flip=-1;P.flipDone=false;combo=1;lastLand=-9;hud();popup('BAIL!','#ff6a5c');beep(130,.3,'sawtooth',.06,-80);
  P.bx=P.x;P.by=P.y;P.bvx=P.vx*1.3;P.bvy=P.vy*1.3;P.vx*=.4;P.vy*=.4;P.jump=null}
 function land(g){
  puff(P.x,P.y-objH(P.x,P.y),Math.abs(P.vz)); // dust where you touch down
  if(P.walk){P.z=g;P.vz=0;P.land=.08;P.state='ground';P.vx=P.vy=0;P.jump=null;beep(90,.05,'triangle',.05,-20);return}
  P.z=g;P.vz=0;P.land=.08;
- if(MASK&&MASK[(P.y|0)*MW+(P.x|0)]===2){bail();return} // came down on walk-only ground on a board
+ if(MASK&&MASK[(P.y|0)*MW+(P.x|0)]===2){if(P.jump&&P.jump.caveman){P.walk=true;P.state='ground';P.vx=P.vy=0;P.jump=null;hud();return} // a caveman landing on walk-only ground: the board is put away, no bail
+  bail();return} // came down on walk-only ground on a board
  if(P.flip>=0&&P.flip<.8){bail();return}
  if(P.spinTarget>0&&P.spinTarget-P.spin>20){bail();return}
  if((P.flip>=.8||P.flipDone||P.spinTarget>0||(P.jump&&P.jump.grabT>=.15))&&puddleSlip())return; // landing a trick (flip, spin or grab) on a puddle: you slide out and bail
  const sw=P.fakie,sp=P.spinTarget>0?{deg:P.spinTarget,dir:P.spinDir}:null; // sw: the stance this trick was done in
  P.spin=P.spinTarget=0;if(sp&&(sp.deg/180)%2)P.fakie=!P.fakie;
- const flipped=P.flip>=.8||P.flipDone,j=P.jump||{};P.flip=-1;P.flipDone=false;P.state='ground';{let s=Math.hypot(P.vx,P.vy);if(j.qp&&j.qs&&P.dir.x){s=Math.max(s,Math.min(MAXSP,j.qs*QLANDBOOST));P.qSp=Math.max(P.qSp||0,s)} // landing from a quarter pipe or ramp: slightly faster than you rolled in
+ const flipped=P.flip>=.8||P.flipDone,j=P.jump||{};P.flip=-1;P.flipDone=false;P.state='ground';{let s=Math.hypot(P.vx,P.vy);if(j.caveman)s=Math.max(s,CAVESP); // a caveman lands rolling
+  if(j.qp&&j.qs&&P.dir.x){s=Math.max(s,Math.min(MAXSP,j.qs*QLANDBOOST));P.qSp=Math.max(P.qSp||0,s)} // landing from a quarter pipe or ramp: slightly faster than you rolled in
   P.vx=P.dir.x*s;P.vy=P.dir.y*s}beep(90,.07,'triangle',.09,-30);
  best=Math.max(best,(j.maxH||0)-(j.qp?QH:0));let pts=0,name='';const nm=[];
  if(sp){pts+=[0,80,200,350,550,800][sp.deg/180];nm.push((sp.dir>0?'FS ':'BS ')+sp.deg)}
  if(flipped){const tr=j.trick||'kick';pts+=tr==='shove'?120:150;nm.push(tr==='heel'?'HEELFLIP':tr==='shove'?'POP SHOVE-IT':'KICKFLIP')}else if(j.ollie&&!(j.grabT>=.15)){pts+=50;nm.push('OLLIE')}
  if(j.grabT>=.15){pts+=100;nm.push('GRAB')}
+ if(j.caveman){pts+=CAVEPTS;nm.unshift('CAVEMAN')}
  if(j.grind){const gt=j.gtype||'fifty',m=gt==='fifty'?1:gt==='five0'?1.3:1.5;pts+=Math.round((50+j.glen*2)*m);nm.push(gt==='fifty'?'50-50':gt==='five0'?'5-0':'NOSEGRIND')}
  if(j.kicker){const nn=j.qp?'QUARTER':'KICKER';pts+=Math.round((j.maxH-(j.qp?QH:0))*5);if(nm.length)nm.unshift(nn);else nm.push(nn+' AIR')}
  name=(sw&&nm.length?'SWITCH ':'')+nm.join(' ')+((sp&&(sp.deg/180)%2)?(P.fakie?' \u00b7 SWITCH':' \u00b7 REGULAR'):'');P.grabbing=false;
@@ -652,7 +665,8 @@ function drawPlayer(){
  if(P.state==='bail'&&!P.walk){ctx.fillStyle='rgba(7,24,33,.45)';ctx.fillRect(Math.round(P.bx)-3,Math.round(P.by),6,1);drawBoard(P.bx,P.by-1,0,-1)}}
 function drawRider(fx,fy){
  if(P.state==='bail'){
-  useBoard('h');const a=Math.PI/2*Math.min(1,(.9-P.bail)/.15)*P.face;
+  {const bo=P.bo||(P.dir.x?'h':'v'),bw=(bo==='v'&&P.dir.y<0)?'back':'front';useBoard(bo,P.fakie?(bw==='front'?'back':'front'):bw)} // the board that runs off: same sprite as when riding (remote riders: worked out from their direction)
+  const a=Math.PI/2*Math.min(1,(.9-P.bail)/.15)*P.face;
   ctx.save();ctx.translate(fx,fy-3);ctx.rotate(a);ctx.drawImage(BODY.front,0,0,24,24,-12,-20,24,24);ctx.restore();return}
  const o=(P.state==='grind'||P.state==='stall'||P.dir.x)?'h':'v'; // riding sideways (h) or up/down (v): different board
  let lift=0,dy=0,tilt=0,bUp=0,bOx=0,bDy=0;
@@ -1177,7 +1191,7 @@ document.querySelectorAll('#pad button').forEach(b=>{
 let last=performance.now();
 (function loop(t){const dt=Math.min(.033,(t-last)/1000);last=t;if(!shop.open&&!trans)update(dt);netTick(dt);draw();requestAnimationFrame(loop)})(last);
 if(MP)showJoin();
-if(LOCALMODE)window.__dbg={get AFR(){return AFR},get P(){return P},get dayH(){return dayH},get dayN(){return dayN},set dayN(v){dayN=v},get LOC(){return LOC},CARS,SPL,FX,get RDMASK(){return RDMASK},SN,FLAKES,snowAt,strike:()=>strikeLightning(),PUD,RN,DROPS,set dayH(v){dayH=v},K,NET,loadLocation,CARS,spawnCar,lvAt,groundH,FX,Q,LEDGES,KS,K,PROPS,get lanes(){return LOC.traffic&&LOC.traffic.lanes},ledgeHt,quarterH,kickerH,get lastDraw(){return lastDraw},get lastDy(){return lastDy},get lastMir(){return lastMir},place(x,y,walk){P.x=x;P.y=y;P.vx=P.vy=P.vz=0;P.state='ground';P.walk=!!walk;snapLevel()}}; // for testing
+if(LOCALMODE)window.__dbg={bail,get AFR(){return AFR},get P(){return P},get dayH(){return dayH},get dayN(){return dayN},set dayN(v){dayN=v},get LOC(){return LOC},CARS,SPL,FX,get RDMASK(){return RDMASK},SN,FLAKES,snowAt,strike:()=>strikeLightning(),PUD,RN,DROPS,set dayH(v){dayH=v},K,NET,loadLocation,CARS,spawnCar,lvAt,groundH,FX,Q,LEDGES,KS,K,PROPS,get lanes(){return LOC.traffic&&LOC.traffic.lanes},ledgeHt,quarterH,kickerH,get lastDraw(){return lastDraw},get lastDy(){return lastDy},get lastMir(){return lastMir},place(x,y,walk){P.x=x;P.y=y;P.vx=P.vy=P.vz=0;P.state='ground';P.walk=!!walk;snapLevel()}}; // for testing
 }
 })();
 </script></body></html>
