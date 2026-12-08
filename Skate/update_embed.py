@@ -21,13 +21,35 @@ def player_opts(assets):
         opts[key] = min(counts)
     return opts
 
+def item_names(assets):  # items: assets/Items/<name>.png, with '<name> Front.png' / '<name> Back.png' in the Player folders
+    names = []
+    for f in sorted(glob.glob(os.path.join(assets, 'Items', '*.png'))):
+        n = os.path.splitext(os.path.basename(f))[0]
+        if all(os.path.exists(os.path.join(assets, 'Player', 'Player ' + s, '%s %s.png' % (n, s))) for s in ('Front', 'Back')):
+            names.append(n)
+        else:
+            print("warning: item '%s' needs '%s Front.png' and '%s Back.png' in assets/Player/Player Front / Player Back, skipped" % (n, n, n))
+    return names
+
+def npc_names(assets):  # NPCs: assets/Npc/<name> Front.png + <name> Back.png (names starting with Shopkeeper or Townfolk)
+    names = []
+    for f in sorted(glob.glob(os.path.join(assets, 'Npc', '* Front.png'))):
+        n = os.path.basename(f)[:-len(' Front.png')]
+        if os.path.exists(os.path.join(assets, 'Npc', n + ' Back.png')):
+            names.append(n)
+        else:
+            print("warning: NPC '%s' has no '%s Back.png', skipped" % (n, n))
+    return names
+
 def update(folder=None):
     folder = folder or os.path.dirname(os.path.abspath(__file__))
     html = os.path.join(folder, 'index.html')
     assets = os.path.join(folder, 'assets')
-    files = sorted(glob.glob(os.path.join(assets, '*.png'))) + sorted(glob.glob(os.path.join(assets, 'levels', '**', '*.png'), recursive=True)) + sorted(glob.glob(os.path.join(assets, 'Player', '**', '*.png'), recursive=True)) + sorted(glob.glob(os.path.join(assets, 'GUI', '*.png'))) + sorted(glob.glob(os.path.join(assets, 'Vehicles', '*.png')))
+    files = sorted(glob.glob(os.path.join(assets, '*.png'))) + sorted(glob.glob(os.path.join(assets, 'levels', '**', '*.png'), recursive=True)) + sorted(glob.glob(os.path.join(assets, 'Player', '**', '*.png'), recursive=True)) + sorted(glob.glob(os.path.join(assets, 'GUI', '*.png'))) + sorted(glob.glob(os.path.join(assets, 'Vehicles', '*.png'))) + sorted(glob.glob(os.path.join(assets, 'Items', '*.png'))) + sorted(glob.glob(os.path.join(assets, 'Npc', '*.png')))
     d = {os.path.relpath(f, assets).replace(os.sep, '/'): 'data:image/png;base64,' + base64.b64encode(open(f, 'rb').read()).decode() for f in files}
     new = {'const EMB=': 'const EMB=' + json.dumps(d, separators=(',', ':')) + ';',
+           'const ITEM_NAMES=': 'const ITEM_NAMES=' + json.dumps(item_names(assets), separators=(',', ':')) + '; // the items: written by update_embed.py from the files in assets/Items/ (each needs \'<name> Front.png\' and \'<name> Back.png\' in assets/Player/Player Front / Player Back)',
+           'const NPC_NAMES=': 'const NPC_NAMES=' + json.dumps(npc_names(assets), separators=(',', ':')) + '; // the NPCs: written by update_embed.py from the files in assets/Npc/ (\'<name> Front.png\' + \'<name> Back.png\'; names starting with Shopkeeper or Townfolk)',
            'const PLAYER_OPTS=': 'const PLAYER_OPTS=' + json.dumps(player_opts(assets), separators=(',', ':')) + '; // how many options each layer has: written by update_embed.py from the files in assets/Player/'}
     text = open(html, encoding='utf-8').read()
     lines = text.split('\n')
