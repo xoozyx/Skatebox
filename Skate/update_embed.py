@@ -1,6 +1,7 @@
 """Rebuilds the generated parts of index.html from the files in assets/:
   1. const EMB=...          the embedded copies of every PNG (so index.html also works when double-clicked)
-  2. const PLAYER_OPTS=...  how many options each player layer has (Haircut 01, 02, ... Pants, Shirt, Hat, Skateboard)
+  2. the @font-face line      the fonts in assets/Fonts/ (PixelFont.ttf + PixelFontSymbols.ttf, see other/make_symbols_font.py)
+  3. const PLAYER_OPTS=...  how many options each player layer has (Haircut 01, 02, ... Pants, Shirt, Hat, Skateboard)
 Run:  python update_embed.py   (serve.py does this automatically every time it starts)
 Add a new option by putting e.g. 'Haircut 07 Front.png' and 'Haircut 07 Back.png' in assets/Player/Player Front/ and Player Back/, then run this."""
 import base64, glob, json, os, re, sys
@@ -46,7 +47,13 @@ def update(folder=None):
     assets = os.path.join(folder, 'assets')
     files = sorted(glob.glob(os.path.join(assets, '*.png'))) + sorted(glob.glob(os.path.join(assets, 'levels', '**', '*.png'), recursive=True)) + sorted(glob.glob(os.path.join(assets, 'Player', '**', '*.png'), recursive=True)) + sorted(glob.glob(os.path.join(assets, 'GUI', '*.png'))) + sorted(glob.glob(os.path.join(assets, 'Vehicles', '*.png'))) + sorted(glob.glob(os.path.join(assets, 'Items', '*.png'))) + sorted(glob.glob(os.path.join(assets, 'Npc', '*.png')))
     d = {os.path.relpath(f, assets).replace(os.sep, '/'): 'data:image/png;base64,' + base64.b64encode(open(f, 'rb').read()).decode() for f in files}
-    new = {'const EMB=': 'const EMB=' + json.dumps(d, separators=(',', ':')) + ';',
+    def face(name, fn):
+        path = os.path.join(assets, 'Fonts', fn)
+        if not os.path.exists(path): return ''
+        b64 = base64.b64encode(open(path, 'rb').read()).decode()
+        return '@font-face{font-family:%s;src:url(assets/Fonts/%s) format("truetype"),url(data:font/ttf;base64,%s) format("truetype");font-weight:100 900;font-display:block}' % (name, fn, b64)
+    new = {'@font-face{font-family:PixelFont;': face('PixelFont', 'PixelFont.ttf') + face('PixelFontSymbols', 'PixelFontSymbols.ttf'),
+           'const EMB=': 'const EMB=' + json.dumps(d, separators=(',', ':')) + ';',
            'const ITEM_NAMES=': 'const ITEM_NAMES=' + json.dumps(item_names(assets), separators=(',', ':')) + '; // the items: written by update_embed.py from the files in assets/Items/ (each needs \'<name> Front.png\' and \'<name> Back.png\' in assets/Player/Player Front / Player Back)',
            'const DECOR_NAMES=': 'const DECOR_NAMES=' + json.dumps(item_names(assets, True), separators=(',', ':')) + '; // decor: written by update_embed.py from the files in assets/Items/ that have NO Front/Back files in assets/Player (they only lie in the level and cannot be picked up; place them in LOCS.<loc>.items as {k:Box 01 (in quotes),x,y})',
            'const NPC_NAMES=': 'const NPC_NAMES=' + json.dumps(npc_names(assets), separators=(',', ':')) + '; // the NPCs: written by update_embed.py from the files in assets/Npc/ (\'<name> Front.png\' + \'<name> Back.png\'; names starting with Shopkeeper or Townfolk)',
