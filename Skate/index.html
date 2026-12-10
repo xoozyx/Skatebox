@@ -52,12 +52,9 @@ body.touch #touch{display:block}
 #join #jn-name,#join #jn-url{font-size:max(16px,1em)!important} /* iOS zooms the whole page into inputs smaller than 16px: these stay big enough, so the page itself never zooms */
 #join #jn-url{font-size:max(16px,.75em)!important}
 #touch{will-change:transform;transform:translateZ(0)}
-#rot{display:none;position:absolute;inset:0;z-index:6;background:#071821;color:#e0f8cf;flex-direction:column;align-items:center;justify-content:center;gap:1.3em;font:bold 12px "Courier New",monospace;letter-spacing:.1em;text-align:center;line-height:1.35;pointer-events:none} /* inside the game window (over the picture, under the frame) */
-body.portrait #rot{display:flex}body.portrait #touch{display:none}body.portrait #wrap{overflow:hidden}
-#rot i{display:block;width:2.4em;height:4.2em;border:.3em solid #e8b300;border-radius:.45em;box-sizing:border-box;animation:rotp 2.2s ease-in-out infinite}
-@keyframes rotp{0%,25%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
+#rr{position:fixed;left:0;top:0;width:100%;height:100%} /* everything of the game; turned a quarter on a touch screen held upright (see fit) */
 </style></head><body>
-<div id="ui"><canvas id="fr"></canvas><div id="wrap"><canvas id="c"></canvas><div id="names"></div><div id="pop"></div><div id="hint"></div><div id="fade"></div><div id="rot"><i></i><div>ROTATE YOUR DEVICE<br>TO LANDSCAPE</div></div><div id="shop"><div class="sh-title">SKATE SHOP</div><div class="sh-body"><div id="sh-list"></div><canvas id="pv" width="40" height="36"></canvas></div><div class="sh-foot">&uarr;&darr; choose &middot; &larr;&rarr; change &middot; ENTER / ESC to close</div></div>
+<div id="rr"><div id="ui"><canvas id="fr"></canvas><div id="wrap"><canvas id="c"></canvas><div id="names"></div><div id="pop"></div><div id="hint"></div><div id="fade"></div><div id="shop"><div class="sh-title">SKATE SHOP</div><div class="sh-body"><div id="sh-list"></div><canvas id="pv" width="40" height="36"></canvas></div><div class="sh-foot">&uarr;&darr; choose &middot; &larr;&rarr; change &middot; ENTER / ESC to close</div></div>
 <div id="join"><div class="sh-title">PLAY ONLINE?</div><div>YOUR NAME</div><input id="jn-name" maxlength="12" autocomplete="off" spellcheck="false"><div id="jn-urlrow" style="display:none;text-align:center"><div>DATABASE URL</div><input id="jn-url" autocomplete="off" spellcheck="false" placeholder="https://your-project-default-rtdb...."></div><div><button id="jn-on">PLAY ONLINE</button><button id="jn-off">PLAY OFFLINE</button></div><div id="jn-status"></div><div id="jn-msg"></div></div></div>
 <button id="btn-opt" class="gb" tabindex="-1" title="Options (coming soon)"><img alt="Options"></button><button id="btn-chat" class="gb" tabindex="-1" title="Chat (coming soon)"><img alt="Chat"></button>
 <div id="hud"><span>SCORE <b id="sc">0</b></span><span>COMBO <b id="cb">x1</b></span><span>BEST AIR <b id="ba">0</b></span><span>MODE <b id="md">RIDE</b></span><span>STANCE <b id="st">REGULAR</b></span><span>PLAYERS <b id="pl">1</b></span><span>TIME <b id="tm">D1 12:00</b></span></div>
@@ -65,6 +62,7 @@ body.portrait #rot{display:flex}body.portrait #touch{display:none}body.portrait 
 <div id="help">Arrows: hold to push off, tap a side arrow to steer, hold the opposite arrow to brake &middot; S: ollie &middot; A: kickflip (A+&uarr; heelflip, A+&darr; pop shove-it) &middot; D: grab (tap it on the ground or in the air, hold to keep it) &middot; W: 50-50 grind (W+&uarr; nosegrind, W+&darr; 5-0), press near a ledge &middot; E: pick up an item from the floor (umbrella in the skate shop), G: drop it &middot; Q: ride / walk (in the air on the board it cancels the trick and you land on foot; on foot: arrows move, S jumps and Q in the air is a CAVEMAN: you draw a skateboard and land on it rolling, E picks up / puts down a kicker; you hold it on the side you're facing) &middot; ENTER: skate shop (or E at the shop door in the hub) &middot; R: reset<br>Ride left into a kicker and press S or A just before the lip for extra pop. Rails grind like ledges. Near a quarter pipe's lip, W is a rock to fakie (W+Left nose stall, W+Right tail stall, W+Up axle stall, W+Down FS axle stall); hold W to hold a stall, S pops you out. Hit a quarter pipe fast enough and you launch off its lip. Spins need S: press S together with Up (frontside) or Down (backside) to spin 180, keep holding the arrow to go on to 360, 540, 720 and 900. Land flips and spins cleanly or you bail! An odd spin (180, 540, 900) switches your stance: you ride with your back to the camera and tricks get SWITCH in front of their names.</div>
 <div id="touch"><div id="joy"><div id="joyk"></div></div>
 <button class="tbtn" data-a="o">OLLIE</button><button class="tbtn" data-a="f">FLIP</button><button class="tbtn" data-a="g">GRAB</button><button class="tbtn" data-a="w">GRIND</button><button class="tbtn" data-a="e">E</button><button class="tbtn sm" data-a="d">DROP</button><button class="tbtn sm" data-a="q">WALK</button><button class="tbtn sm" data-a="s">SHOP</button></div>
+</div>
 <script src="firebase-config.js"></script>
 <script>
 (()=>{
@@ -94,26 +92,12 @@ function layoutTouch(vw,vh){ // joystick left, buttons right, all over the scree
  const spec={o:[0,0,1.35],f:[1.5,.1,1.1],g:[.12,1.5,1.1],w:[1.62,1.42,1.0],e:[3.0,.55,1.05],d:[3.05,1.75,.8]}; // offset from the right / bottom edge, size (in u)
  for(const a in spec){const [rx,ry,sz]=spec[a],b=B(a);put(b,'auto','auto',px(m+ry*u),px(m+rx*u),sz*u);b.style.fontSize=px(u*(a==='o'?.27:.24))}
  const sm=.82*u;let L=m;for(const a of['q','s']){const b=B(a);put(b,px(L),'auto',px(m+2.6*u+u*.22),'auto',sm);b.style.fontSize=px(u*.2);L+=sm+u*.18}}
-const PORT_M=8; // portrait screen: empty space left / right / below the frame (game pixels); the top gets the same plus the phone's safe area
-const safeInsets=()=>{const d=document.createElement('div');d.style.cssText='position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px) 0';document.body.appendChild(d);const c=getComputedStyle(d),r=[parseFloat(c.paddingTop)||0,parseFloat(c.paddingBottom)||0];d.remove();return r};
-function fitPortrait(vw,vh,dpr){ // touch screen held upright: the same frame as in landscape, only tall, with the options / chat buttons in a row above it; #rot fills the game window
- const E=id=>document.getElementById(id),k=SC,s=CS,[sat,sab]=safeInsets(); // same pixel size as in landscape
- const SWg=Math.floor(vw*dpr/k),SHg=Math.floor(vh*dpr/k); // the whole screen in game pixels
- const PT=PORT_M+Math.ceil(sat*dpr/k),PB=PORT_M+Math.ceil(sab*dpr/k);
- let PW=Math.max(40,SWg-2*PORT_M),PH=Math.max(60,SHg-PT-GBTN-GGAP-PB);PW-=PW%2;PH-=PH%2; // even sizes: the dotted edges are drawn two pixels at a time
- const fx=Math.floor((SWg-PW)/2),fy=PT+GBTN+GGAP,put=(el,x,y,w,h)=>{el.style.left=x*s+'px';el.style.top=y*s+'px';if(w!=null){el.style.width=w*s+'px';el.style.height=h*s+'px'}};
- const ui=E('ui');ui.style.width=SWg*s+'px';ui.style.height=SHg*s+'px';ui.style.setProperty('--px',s+'px');
- ui.style.left=Math.round((vw-SWg*s)/2*dpr)/dpr+'px';ui.style.top=Math.round((vh-SHg*s)/2*dpr)/dpr+'px';
- const fr=E('fr');fr.width=PW*k;fr.height=PH*k;fr.style.width=PW*s+'px';fr.style.height=PH*s+'px';put(fr,fx,fy);drawFrame(fr,k,PW,PH);
- const iw=PW-2*(GB+GP),ih=PH-2*(GB+GP);put(E('wrap'),fx+GB+GP,fy+GB+GP,iw,ih); // the game window inside the frame (the rotate message sits in it)
- put(E('btn-opt'),fx,PT,GBTN,GBTN);put(E('btn-chat'),fx+GBTN+GBG,PT,GBTN,GBTN);
- E('hud').style.display='none';E('rot').style.fontSize=Math.max(9,iw*s/17)+'px'}
-let fitDone=false,PAUSED=false;
+let fitDone=false,ROT=false; // ROT: touch screen held upright, the whole game is turned a quarter so it plays like in landscape
 function fit(){
  if(fitDone&&document.activeElement&&document.activeElement.tagName==='INPUT')return; // typing (the on-screen keyboard shrinks the viewport): the picture stays as it is
  fitDone=true;
  const E=id=>document.getElementById(id),stageW=GM+FRW+GGAP+GBTN+GM,stageH=GM+FRH+(DEBUG?GHUD+4:GM);
- const vw=innerWidth,vh=innerHeight,dpr=Math.max(1,window.devicePixelRatio||1),k=Math.max(1,Math.floor(Math.min(vw/stageW,vh/stageH)*dpr)),s=k/dpr; // the biggest scale that fits the whole screen, in WHOLE device pixels per game pixel with the real pixel ratio (a rounded ratio, like 3 for 2.625, left thin seams between the scaled pixels)
+ ROT=TOUCH&&innerHeight>innerWidth;const vw=ROT?innerHeight:innerWidth,vh=ROT?innerWidth:innerHeight,dpr=Math.max(1,window.devicePixelRatio||1),k=Math.max(1,Math.floor(Math.min(vw/stageW,vh/stageH)*dpr)),s=k/dpr; // the biggest scale that fits the whole screen, in WHOLE device pixels per game pixel with the real pixel ratio (a rounded ratio, like 3 for 2.625, left thin seams between the scaled pixels)
  SC=k;CS=s;
  const place=(el,x,y,w,h)=>{el.style.left=x*s+'px';el.style.top=y*s+'px';if(w!=null){el.style.width=w*s+'px';el.style.height=h*s+'px'}};
  const ui=E('ui');ui.style.width=stageW*s+'px';ui.style.height=stageH*s+'px';ui.style.setProperty('--px',s+'px');
@@ -123,10 +107,10 @@ function fit(){
  const h=E('hud');if(DEBUG){h.style.display='flex';place(h,GM,GM+FRH+2,FRW,GHUD);h.style.fontSize=Math.max(10,Math.min(28,s*4.2))+'px'}else h.style.display='none';
  layoutTouch(vw,vh);
  ui.style.left=Math.round((vw-stageW*s)/2*dpr)/dpr+'px';ui.style.top=Math.round((vh-stageH*s)/2*dpr)/dpr+'px'; // the picture starts on a whole device pixel
- PAUSED=TOUCH&&vh>vw;document.body.classList.toggle('portrait',PAUSED); // touch screens: the game runs in landscape only
+ const rr=E('rr');if(ROT){rr.style.width=vw+'px';rr.style.height=vh+'px';rr.style.transformOrigin='0 0';rr.style.transform='translateX('+innerWidth+'px) rotate(90deg)'}else{rr.style.width=rr.style.height='100%';rr.style.transform=''} // everything was laid out for a landscape screen of vw x vh; held upright it is turned clockwise (game top = screen right)
  E('help').style.width=stageW*s+'px';
- E('rot').style.fontSize=Math.max(9,VW*s/17)+'px';E('shop').style.fontSize=(VW*s/46)+'px';E('join').style.fontSize=(VW*s/46)+'px';E('names').style.fontSize=Math.max(10,s*2.4)+'px';
- const m=Math.max(1,Math.round(s*1.5)),pv=E('pv');pv.style.width=40*m+'px';pv.style.height=36*m+'px';if(PAUSED)fitPortrait(vw,vh,dpr)}
+ E('shop').style.fontSize=(VW*s/46)+'px';E('join').style.fontSize=(VW*s/46)+'px';E('names').style.fontSize=Math.max(10,s*2.4)+'px';
+ const m=Math.max(1,Math.round(s*1.5)),pv=E('pv');pv.style.width=40*m+'px';pv.style.height=36*m+'px'}
 guiLoad('frame','GUI/Game_window_frame.png',()=>fit());
 guiLoad('opt','GUI/Options_button.png',i=>{document.querySelector('#btn-opt img').src=guiImgs.opt.src});
 guiLoad('chat','GUI/Chat_button.png',()=>{document.querySelector('#btn-chat img').src=guiImgs.chat.src});
@@ -1441,7 +1425,8 @@ if(TOUCH){
   for(const ev of['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,up)});
  const joy=document.getElementById('joy'),knob=document.getElementById('joyk'),jd={left:0,right:0,up:0,down:0};let jp=null;
  const joySet=(d,on)=>{if(jd[d]===on)return;jd[d]=on;if(on){if(shop.open)shopNav(d);else setDir(d,1)}else setDir(d,0)};
- const joyMove=e=>{const r=joy.getBoundingClientRect(),R=r.width/2;let dx=e.clientX-(r.left+R),dy=e.clientY-(r.top+R);const L=Math.hypot(dx,dy),k=L>R?R/L:1;
+ const joyMove=e=>{const r=joy.getBoundingClientRect(),R=r.width/2;let dx=e.clientX-(r.left+R),dy=e.clientY-(r.top+R);if(ROT){const t=dx;dx=dy;dy=-t} // turned game: screen down = game right, screen left = game up
+ const L=Math.hypot(dx,dy),k=L>R?R/L:1;
   knob.style.transform='translate('+dx*k+'px,'+dy*k+'px)';const t=R*.3;
   joySet('left',dx<-t?1:0);joySet('right',dx>t?1:0);joySet('up',dy<-t?1:0);joySet('down',dy>t?1:0)};
  joy.addEventListener('pointerdown',e=>{e.preventDefault();if(jp!==null)return;jp=e.pointerId;try{joy.setPointerCapture(jp)}catch(_){}joyMove(e)});
@@ -1450,10 +1435,10 @@ if(TOUCH){
  for(const ev of['pointerup','pointercancel','lostpointercapture'])joy.addEventListener(ev,joyEnd)}
 
 let last=performance.now();
-let wasPaused=false;
+
 (function loop(t){const dt=Math.min(.033,(t-last)/1000);last=t;
- if(PAUSED&&!wasPaused){for(const d of['left','right','up','down'])setDir(d,0);keys.ollie=keys.grab=keys.grind=0} wasPaused=PAUSED; // turned to portrait: let go of everything and wait
- if(!shop.open&&!trans&&!PAUSED)update(dt);netTick(dt);draw();requestAnimationFrame(loop)})(last);
+ 
+ if(!shop.open&&!trans)update(dt);netTick(dt);draw();requestAnimationFrame(loop)})(last);
 if(MP)showJoin();
 if(LOCALMODE)window.__dbg={NPC,nav,isNight,bail,get RNk(){return RN.k},setRain(v){RN.k=v},get AFR(){return AFR},get P(){return P},get dayH(){return dayH},LIGHTS:id=>lightsOn(id),get dayN(){return dayN},set dayN(v){dayN=v},get LOC(){return LOC},CARS,SPL,FX,get RDMASK(){return RDMASK},SN,FLAKES,snowAt,strike:()=>strikeLightning(),PUD,RN,DROPS,set dayH(v){dayH=v},K,NET,loadLocation,CARS,spawnCar,lvAt,groundH,FX,Q,LEDGES,KS,K,PROPS,get lanes(){return LOC.traffic&&LOC.traffic.lanes},ledgeHt,quarterH,kickerH,get lastDraw(){return lastDraw},get lastDy(){return lastDy},get lastMir(){return lastMir},place(x,y,walk){P.x=x;P.y=y;P.vx=P.vy=P.vz=0;P.state='ground';P.walk=!!walk;snapLevel()}}; // for testing
 }
