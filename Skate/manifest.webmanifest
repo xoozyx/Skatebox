@@ -1,0 +1,9 @@
+{
+  "name": "Skatepark",
+  "short_name": "Skatepark",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#071820",
+  "theme_color": "#071820"
+}
