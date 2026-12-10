@@ -21,14 +21,13 @@ def player_opts(assets):
         opts[key] = min(counts)
     return opts
 
-def item_names(assets):  # items: assets/Items/<name>.png, with '<name> Front.png' / '<name> Back.png' in the Player folders
+def item_names(assets, decor=False):  # assets/Items/<n>.png. With '<n> Front.png' / '<n> Back.png' in the Player folders it is an item you can pick up and equip (ITEM_NAMES); without them it is decor: it only lies in the level and cannot be picked up (DECOR_NAMES)
     names = []
     for f in sorted(glob.glob(os.path.join(assets, 'Items', '*.png'))):
         n = os.path.splitext(os.path.basename(f))[0]
-        if all(os.path.exists(os.path.join(assets, 'Player', 'Player ' + s, '%s %s.png' % (n, s))) for s in ('Front', 'Back')):
+        equip = all(os.path.exists(os.path.join(assets, 'Player', 'Player ' + s, '%s %s.png' % (n, s))) for s in ('Front', 'Back'))
+        if equip != decor:
             names.append(n)
-        else:
-            print("warning: item '%s' needs '%s Front.png' and '%s Back.png' in assets/Player/Player Front / Player Back, skipped" % (n, n, n))
     return names
 
 def npc_names(assets):  # NPCs: assets/Npc/<name> Front.png + <name> Back.png (names starting with Shopkeeper or Townfolk)
@@ -49,6 +48,7 @@ def update(folder=None):
     d = {os.path.relpath(f, assets).replace(os.sep, '/'): 'data:image/png;base64,' + base64.b64encode(open(f, 'rb').read()).decode() for f in files}
     new = {'const EMB=': 'const EMB=' + json.dumps(d, separators=(',', ':')) + ';',
            'const ITEM_NAMES=': 'const ITEM_NAMES=' + json.dumps(item_names(assets), separators=(',', ':')) + '; // the items: written by update_embed.py from the files in assets/Items/ (each needs \'<name> Front.png\' and \'<name> Back.png\' in assets/Player/Player Front / Player Back)',
+           'const DECOR_NAMES=': 'const DECOR_NAMES=' + json.dumps(item_names(assets, True), separators=(',', ':')) + '; // decor: written by update_embed.py from the files in assets/Items/ that have NO Front/Back files in assets/Player (they only lie in the level and cannot be picked up; place them in LOCS.<loc>.items as {k:Box 01 (in quotes),x,y})',
            'const NPC_NAMES=': 'const NPC_NAMES=' + json.dumps(npc_names(assets), separators=(',', ':')) + '; // the NPCs: written by update_embed.py from the files in assets/Npc/ (\'<name> Front.png\' + \'<name> Back.png\'; names starting with Shopkeeper or Townfolk)',
            'const PLAYER_OPTS=': 'const PLAYER_OPTS=' + json.dumps(player_opts(assets), separators=(',', ':')) + '; // how many options each layer has: written by update_embed.py from the files in assets/Player/'}
     text = open(html, encoding='utf-8').read()
