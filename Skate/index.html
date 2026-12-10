@@ -84,20 +84,25 @@ function drawFrame(c,S,W=FRW,H=FRH){const img=guiImgs.frame;if(!img)return; // 9
  for(let x=7;x<W-7;x+=2){D(7,0,2,7,x,0);D(7,17,2,7,x,H-7)}
  for(let y=7;y<H-7;y+=2){D(0,7,7,2,0,y);D(17,7,7,2,W-7,y)}
  D(7,7,1,1,7,7);D(16,7,1,1,W-8,7);D(7,16,1,1,7,H-8);D(16,16,1,1,W-8,H-8)} // the four rounded inner corner pixels
-function layoutTouch(vw,vh){ // joystick left, buttons right, all over the screen (and so over the game window); sizes follow the smaller side of the screen
- if(!TOUCH)return;const u=Math.max(40,Math.min(88,Math.min(vw,vh)*.135)),m=Math.max(10,u*.28),T=document.getElementById('touch'),px=n=>Math.round(n)+'px';
+function safeInsets(){ // the parts of the screen under the status bar / notch / home bar, in the game's own directions (l,t,r,b of the landscape picture; turned a quarter when ROT)
+ const d=document.createElement('div');d.style.cssText='position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)';document.body.appendChild(d);
+ const c=getComputedStyle(d);let T=parseFloat(c.paddingTop)||0,R=parseFloat(c.paddingRight)||0,B=parseFloat(c.paddingBottom)||0,L=parseFloat(c.paddingLeft)||0;d.remove();
+ if(ROT&&navigator.standalone&&T<20)T=20; // home-screen app upright: the status bar covers the top of the page
+ return ROT?{l:T,t:R,r:B,b:L}:{l:L,t:T,r:R,b:B}}
+function layoutTouch(vw,vh,IN){ // joystick left, buttons right, all over the screen (and so over the game window); sizes follow the smaller side of the screen
+ if(!TOUCH)return;const u=Math.max(40,Math.min(88,Math.min(vw,vh)*.135)),m=Math.max(10,u*.28),mL=m+IN.l,mR=m+IN.r,mB=m+IN.b,T=document.getElementById('touch'),px=n=>Math.round(n)+'px';
  const put=(el,l,t,b,r,w)=>{el.style.width=el.style.height=px(w);el.style.left=l;el.style.right=r;el.style.top=t;el.style.bottom=b};
- const joy=document.getElementById('joy');put(joy,px(m),'auto',px(m),'auto',u*2.6);
+ const joy=document.getElementById('joy');put(joy,px(mL),'auto',px(mB),'auto',u*2.6);
  const B=a=>T.querySelector('[data-a="'+a+'"]');
  const spec={o:[0,0,1.35],f:[1.5,.1,1.1],g:[.12,1.5,1.1],w:[1.62,1.42,1.0],e:[3.0,.55,1.05],d:[3.05,1.75,.8]}; // offset from the right / bottom edge, size (in u)
- for(const a in spec){const [rx,ry,sz]=spec[a],b=B(a);put(b,'auto','auto',px(m+ry*u),px(m+rx*u),sz*u);b.style.fontSize=px(u*(a==='o'?.27:.24))}
- const sm=.82*u;let L=m;for(const a of['q','s']){const b=B(a);put(b,px(L),'auto',px(m+2.6*u+u*.22),'auto',sm);b.style.fontSize=px(u*.2);L+=sm+u*.18}}
+ for(const a in spec){const [rx,ry,sz]=spec[a],b=B(a);put(b,'auto','auto',px(mB+ry*u),px(mR+rx*u),sz*u);b.style.fontSize=px(u*(a==='o'?.27:.24))}
+ const sm=.82*u;let L=mL;for(const a of['q','s']){const b=B(a);put(b,px(L),'auto',px(mB+2.6*u+u*.22),'auto',sm);b.style.fontSize=px(u*.2);L+=sm+u*.18}}
 let fitDone=false,ROT=false; // ROT: touch screen held upright, the whole game is turned a quarter so it plays like in landscape
 function fit(){
  if(fitDone&&document.activeElement&&document.activeElement.tagName==='INPUT')return; // typing (the on-screen keyboard shrinks the viewport): the picture stays as it is
  fitDone=true;
  const E=id=>document.getElementById(id),stageW=GM+FRW+GGAP+GBTN+GM,stageH=GM+FRH+(DEBUG?GHUD+4:GM);
- ROT=TOUCH&&innerHeight>innerWidth;const vw=ROT?innerHeight:innerWidth,vh=ROT?innerWidth:innerHeight,dpr=Math.max(1,window.devicePixelRatio||1),k=Math.max(1,Math.floor(Math.min(vw/stageW,vh/stageH)*dpr)),s=k/dpr; // the biggest scale that fits the whole screen, in WHOLE device pixels per game pixel with the real pixel ratio (a rounded ratio, like 3 for 2.625, left thin seams between the scaled pixels)
+ ROT=TOUCH&&innerHeight>innerWidth;const vw=ROT?innerHeight:innerWidth,vh=ROT?innerWidth:innerHeight,IN=safeInsets(),aw=vw-IN.l-IN.r,ah=vh-IN.t-IN.b,dpr=Math.max(1,window.devicePixelRatio||1),k=Math.max(1,Math.floor(Math.min(aw/stageW,ah/stageH)*dpr)),s=k/dpr; // the biggest scale that fits the whole screen, in WHOLE device pixels per game pixel with the real pixel ratio (a rounded ratio, like 3 for 2.625, left thin seams between the scaled pixels)
  SC=k;CS=s;
  const place=(el,x,y,w,h)=>{el.style.left=x*s+'px';el.style.top=y*s+'px';if(w!=null){el.style.width=w*s+'px';el.style.height=h*s+'px'}};
  const ui=E('ui');ui.style.width=stageW*s+'px';ui.style.height=stageH*s+'px';ui.style.setProperty('--px',s+'px');
@@ -105,8 +110,8 @@ function fit(){
  const fr=E('fr');fr.width=FRW*SC;fr.height=FRH*SC;fr.style.width=FRW*s+'px';fr.style.height=FRH*s+'px';place(fr,GM,GM);drawFrame(fr,SC);
  place(E('btn-opt'),GM+FRW+GGAP,GM,GBTN,GBTN);place(E('btn-chat'),GM+FRW+GGAP,GM+GBTN+GBG,GBTN,GBTN);
  const h=E('hud');if(DEBUG){h.style.display='flex';place(h,GM,GM+FRH+2,FRW,GHUD);h.style.fontSize=Math.max(10,Math.min(28,s*4.2))+'px'}else h.style.display='none';
- layoutTouch(vw,vh);
- ui.style.left=Math.round((vw-stageW*s)/2*dpr)/dpr+'px';ui.style.top=Math.round((vh-stageH*s)/2*dpr)/dpr+'px'; // the picture starts on a whole device pixel
+ layoutTouch(vw,vh,IN);
+ ui.style.left=IN.l+Math.round((aw-stageW*s)/2*dpr)/dpr+'px';ui.style.top=IN.t+Math.round((ah-stageH*s)/2*dpr)/dpr+'px'; // the picture starts on a whole device pixel
  const rr=E('rr');if(ROT){rr.style.width=vw+'px';rr.style.height=vh+'px';rr.style.transformOrigin='0 0';rr.style.transform='translateX('+innerWidth+'px) rotate(90deg)'}else{rr.style.width=rr.style.height='100%';rr.style.transform=''} // everything was laid out for a landscape screen of vw x vh; held upright it is turned clockwise (game top = screen right)
  E('help').style.width=stageW*s+'px';
  E('shop').style.fontSize=(VW*s/46)+'px';E('join').style.fontSize=(VW*s/46)+'px';E('names').style.fontSize=Math.max(10,s*2.4)+'px';
