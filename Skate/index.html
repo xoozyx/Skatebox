@@ -21,6 +21,7 @@ canvas{image-rendering:pixelated;image-rendering:crisp-edges}
 #hud{position:absolute;display:flex;flex-wrap:wrap;align-items:center;gap:0 1.25em;line-height:1.1;overflow:hidden;white-space:nowrap}#hud b{color:#e8b300}
 #help{opacity:.7;text-align:center;font-size:12px;padding:0 10px;box-sizing:border-box;height:4.8em;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#3b6b4c transparent;display:none} /* the controls text is kept for the options screen later */
 #names{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.say{transition:none;pointer-events:none} /* a short action message over your head (say()) */
 .nm{position:absolute;left:0;top:0;color:#e0f8cf;font-weight:bold;white-space:nowrap;text-shadow:var(--sn,1px) var(--sn,1px) 0 #071821}
 #join{display:none;position:absolute;inset:0;background:rgba(7,24,33,.95);color:#e0f8cf;flex-direction:column;align-items:center;justify-content:center;gap:.8em;font-weight:bold;box-sizing:border-box;padding:4%;line-height:1.3}
 #join.on{display:flex}
@@ -30,7 +31,6 @@ canvas{image-rendering:pixelated;image-rendering:crisp-edges}
 #jn-url{width:22em;font-size:calc(var(--f,4px)*var(--fs,2))}
 #jn-status{font-size:calc(var(--f,4px)*var(--fs,2));opacity:.7;text-align:center;max-width:90%}
 #jn-msg{font-size:calc(var(--f,4px)*var(--fs,2));opacity:.8;min-height:1.3em;text-align:center}
-#tip{position:absolute;left:12%;right:12%;top:7%;display:none;z-index:6;padding:calc(var(--px,4px)*3) calc(var(--px,4px)*4);background:rgba(7,24,33,.93);border:calc(var(--px,4px)*1) solid #7aaa8a;color:#e0f8cf;text-align:center;line-height:1.45;font-size:calc(var(--f,4px)*var(--fb,3));text-shadow:var(--sb,1px) var(--sb,1px) 0 #071821;cursor:pointer}#tip.on{display:block}#tip b{display:block;color:#e8b300;font-size:calc(var(--f,4px)*var(--fq,4));text-shadow:var(--sq,2px) var(--sq,2px) 0 #071821;margin-bottom:.25em}#tip i{display:block;font-style:normal;color:#7aaa8a;margin-top:.4em;font-size:calc(var(--f,4px)*var(--fs,2))} /* a one-time tip (first snowball, first umbrella) */
 #hint{position:absolute;left:0;right:0;bottom:6%;text-align:center;font-weight:bold;font-size:calc(var(--f,4px)*var(--fb,3));color:#e8b300;text-shadow:var(--sb,2px) var(--sb,2px) 0 #071821;pointer-events:none;line-height:1.2}#hint:empty{display:none}
 #fade{position:absolute;inset:0;background:#071821;opacity:0;pointer-events:none;transition:opacity .22s}
 #shop{display:none;position:absolute;inset:0;background:rgba(7,24,33,.95);color:#e0f8cf;flex-direction:column;padding:3% 4%;box-sizing:border-box;line-height:1.3;font-weight:bold}
@@ -59,7 +59,7 @@ body.touch #touch{display:block}
 #touch{will-change:transform;transform:translateZ(0)}
 #rr{position:fixed;left:0;top:0;width:100%;height:100%} /* everything of the game; turned a quarter on a touch screen held upright (see fit) */
 </style></head><body>
-<div id="rr"><div id="ui"><canvas id="fr"></canvas><div id="wrap"><canvas id="c"></canvas><div id="names"></div><div id="pop"></div><div id="hint"></div><div id="tip"></div><div id="fade"></div><div id="shop"><div class="sh-title">SKATE SHOP</div><div class="sh-body"><div id="sh-list"></div><canvas id="pv" width="40" height="36"></canvas></div><div class="sh-foot">&uarr;&darr; choose &middot; &larr;&rarr; change &middot; ENTER / ESC to close</div></div>
+<div id="rr"><div id="ui"><canvas id="fr"></canvas><div id="wrap"><canvas id="c"></canvas><div id="names"></div><div id="pop"></div><div id="hint"></div><div id="fade"></div><div id="shop"><div class="sh-title">SKATE SHOP</div><div class="sh-body"><div id="sh-list"></div><canvas id="pv" width="40" height="36"></canvas></div><div class="sh-foot">&uarr;&darr; choose &middot; &larr;&rarr; change &middot; ENTER / ESC to close</div></div>
 <div id="join"><div class="sh-title">PLAY ONLINE?</div><div>YOUR NAME</div><input id="jn-name" maxlength="12" autocomplete="off" spellcheck="false"><div id="jn-urlrow" style="display:none;text-align:center"><div>DATABASE URL</div><input id="jn-url" autocomplete="off" spellcheck="false" placeholder="https://your-project-default-rtdb...."></div><div><button id="jn-on">PLAY ONLINE</button><button id="jn-off">PLAY OFFLINE</button></div><div id="jn-status"></div><div id="jn-msg"></div></div></div>
 <button id="btn-opt" class="gb" tabindex="-1" title="Options (coming soon)"><img alt="Options"></button><button id="btn-chat" class="gb" tabindex="-1" title="Chat (coming soon)"><img alt="Chat"></button><button id="btn-phone" class="gb" tabindex="-1" title="Phone (M)"><img alt="Phone"><canvas id="phscr"></canvas></button>
 <div id="hud"><span>SCORE <b id="sc">0</b></span><span>COMBO <b id="cb">x1</b></span><span>BEST AIR <b id="ba">0</b></span><span>MODE <b id="md">RIDE</b></span><span>STANCE <b id="st">REGULAR</b></span><span>PLAYERS <b id="pl">1</b></span><span>CLOCK <b id="cs">DEVICE</b></span><span>DATE <b id="mo">WINTEMBER</b></span><span>TIME <b id="tm">MON 12:00</b></span></div>
@@ -80,10 +80,10 @@ let RSMAX=(m=>m?+m[1]:4)(/[?&]rs=(\d+)/.exec(location.search));
 const DEBUG=/[?&]debug\b/.test(location.search); // ?debug: shows the info line under the game window and the hidden collision layers (masks)
 const TOUCH=(()=>{const m=/[?&]touch=(\d)/.exec(location.search);if(m)return m[1]==='1';return matchMedia('(pointer:coarse)').matches||(navigator.maxTouchPoints>0&&'ontouchstart' in window)})(); // touch controls (joystick + buttons over the game); ?touch=1 / ?touch=0 forces them on / off
 if(TOUCH)document.body.classList.add('touch');
-const GM=3,GGAP=7,GBTN=18,GBG=3,GCOL=36,PHS={c:{h:64,scr:[8,26,20,16]},o:{h:98,scr:[5,10,26,30]}},GHUD=14,GB=7,GP=6,FRW=VW+2*GB+2*GP,FRH=VH+2*GB+2*GP; // GP: empty space between the frame and the game window // GM: margin, GB: frame border thickness
+const GM=3,GGAP=7,GBTN=18,GBG=3,GIG=4,GCOL=2*GBTN+GIG,PHS={c:{h:64,scr:[8,26,20,16]},o:{h:98,scr:[5,10,26,30]}},GHUD=14,GB=7,GP=6,FRW=VW+2*GB+2*GP,FRH=VH+2*GB+2*GP; // GP: empty space between the frame and the game window // GM: margin, GB: frame border thickness
 const guiImgs={};let PHOPEN=false,phoneDraw=null; // the phone: closed (clock) or opened (clock, date, weather for 7 game days); phoneDraw is set in start()
 function placePhone(){const s=CS,L=PHOPEN?PHS.o:PHS.c,el=document.getElementById('btn-phone'),c=document.getElementById('phscr'),[sx,sy,sw,sh]=L.scr; // same pixel size as the icons (1 sprite pixel = 1 GUI pixel)
- el.style.left=(GM+FRW+GGAP)*s+'px';el.style.top=(GM+GBTN+GBG)*s+'px';el.style.width=GCOL*s+'px';el.style.height=L.h*s+'px';
+ el.style.left=(GM+FRW+GGAP+(GCOL-36)/2)*s+'px';el.style.top=(GM+GBTN+GBG)*s+'px';el.style.width=36*s+'px';el.style.height=L.h*s+'px';
  const im=guiImgs[PHOPEN?'pho':'phc'];if(im)el.querySelector('img').src=im.src;
  c.style.left=sx*s+'px';c.style.top=sy*s+'px';c.style.width=sw*s+'px';c.style.height=sh*s+'px';c.width=sw*SC;c.height=sh*SC;if(phoneDraw)phoneDraw(true)}
 function guiLoad(key,name,cb){const i=new Image();i.onload=()=>{guiImgs[key]=i;if(cb)cb()};i.onerror=()=>{if(i.dataset.fb)return;i.dataset.fb='1';i.src=EMB[name]};i.src='assets/'+name}
@@ -123,7 +123,7 @@ function fit(){
  const ui=E('ui');ui.style.width=stageW*s+'px';ui.style.height=stageH*s+'px';ui.style.setProperty('--px',s+'px');
  cv.width=VW*RS;cv.height=VH*RS;cv.style.width=VW*s+'px';cv.style.height=VH*s+'px';place(E('wrap'),GM+GB+GP,GM+GB+GP,VW,VH); // the game window
  const fr=E('fr');fr.width=FRW*SC;fr.height=FRH*SC;fr.style.width=FRW*s+'px';fr.style.height=FRH*s+'px';place(fr,GM,GM);drawFrame(fr,SC);
- place(E('btn-opt'),GM+FRW+GGAP,GM,GBTN,GBTN);place(E('btn-chat'),GM+FRW+GGAP+GBTN,GM,GBTN,GBTN);placePhone(); // the right column (GCOL): options and chat side by side, the phone under them
+ place(E('btn-opt'),GM+FRW+GGAP,GM,GBTN,GBTN);place(E('btn-chat'),GM+FRW+GGAP+GBTN+GIG,GM,GBTN,GBTN);placePhone(); // the right column (GCOL): options and chat side by side, the phone under them
  const h=E('hud');if(DEBUG){h.style.display='flex';place(h,GM,GM+FRH+2,FRW,GHUD);h.style.fontSize=Math.max(10,Math.min(28,s*4.2))+'px'}else h.style.display='none';
  layoutTouch(vw,vh,IN);
  ui.style.left=IN.l+Math.round((aw-stageW*s)/2*dpr)/dpr+'px';ui.style.top=IN.t+Math.round((ah-stageH*s)/2*dpr)/dpr+'px'; // the picture starts on a whole device pixel
@@ -243,14 +243,8 @@ function buildPack(O){const BO={},BD={},A={}; // builds the rider for one outfit
   for(const o of['h','v'])BO[o+(v==='back'?'_back':'')]={c:BA[o][0].c,f:BA[o][0].f,w:BA[o][0].w,A:BA[o]}}
  BD.A=A;return{BODY:BD,BOARDS:BO}}
 let PACK=null;
-function setItem(v){ITEM=v;rebuild();if(NET.on)netPush();if(v)showTip(ITEM_NAMES[v-1])}
-// ---- one-time tips: the first time you get an item, a box explains it (remembered in localStorage skateTips; click it to close, it goes away by itself after TIPT s) ----
-const TIPS={'Snowball 01':['SNOWBALL','E - THROW IT THE WAY YOU LAST MOVED','G - DROP IT (IT SHATTERS)','NO SNOW, OR SNOW MELTING? IT MELTS IN YOUR HAND','TOWNSFOLK MAY THROW ONE BACK!'],
- 'Umbrella 01':['UMBRELLA','IT STAYS IN YOUR HAND UNTIL YOU DROP IT','G - DROP IT (E PICKS IT UP AGAIN)','HANDS FULL: NO SNOWBALLS']},TIPT=9;let tipTimer=0;
-function showTip(name){const t=TIPS[name];if(!t)return;let seen={};try{seen=JSON.parse(localStorage.getItem('skateTips')||'{}')||{}}catch(e){}if(seen[name])return;seen[name]=1;try{localStorage.setItem('skateTips',JSON.stringify(seen))}catch(e){}
- const el=$('tip');el.innerHTML='';const b=document.createElement('b');b.textContent=t[0];el.appendChild(b);for(const l of t.slice(1)){const d=document.createElement('div');d.textContent=l;el.appendChild(d)}const i=document.createElement('i');i.textContent='(CLICK TO CLOSE)';el.appendChild(i);
- el.classList.add('on');clearTimeout(tipTimer);tipTimer=setTimeout(()=>el.classList.remove('on'),TIPT*1000)}
-{const el=document.getElementById('tip');el.addEventListener('click',()=>el.classList.remove('on'));el.addEventListener('mousedown',e=>e.preventDefault())} // equip / unequip: others see it at once
+function setItem(v){ITEM=v;rebuild();if(NET.on)netPush()}
+ // equip / unequip: others see it at once
 function rebuild(){PACK=buildPack(Object.assign({item:ITEM},OUT));BODY=PACK.BODY;BOARDS=PACK.BOARDS;useBoard('h')} // the local rider's outfit
 rebuild();
 const shop={open:false,row:0};
@@ -265,10 +259,10 @@ const ITEMS=ITEM_NAMES.map((n,i)=>({idx:i+1,name:n.replace(/ \d+$/,'').toUpperCa
 const itemSpot=it=>({x:it.x+12,y:it.y+20}); // it.x / it.y = top-left of the 24x24 item sprite; this is the centre of what you see on the floor
 const decorImg=it=>{const i=DECOR_NAMES.indexOf(it.k);return i>=0?PL['decor_'+(i+1)]:null}; // decor entry in LOCS.<loc>.items: {k:'Box 01',x,y} (+ sort:true to sort it with the player, NPCs and cars by its bottom line; otherwise it is drawn under them)
 function nearItem(){let best=null,bd=16;for(const it of LOC.items||[]){if(!it.idx)continue;const s=itemSpot(it),d=Math.hypot(P.x-s.x,P.y-s.y);if(d<bd){bd=d;best=it}}return best}
-function equipItem(it){if(ITEM){popup('HANDS FULL (G TO DROP)','#e8b300');return}
- LOC.items.splice(LOC.items.indexOf(it),1);setItem(it.idx);popup(ITEMS[it.idx-1].name+' (G TO DROP)');beep(420,.05,'square',.04,120)}
+function equipItem(it){if(ITEM){say('HANDS FULL','#e8b300');return}
+ LOC.items.splice(LOC.items.indexOf(it),1);setItem(it.idx);say('+ '+ITEMS[it.idx-1].name);beep(420,.05,'square',.04,120)}
 function dropItem(){if(hasBall()){shatterHeld();return}if(!ITEM||P.state==='bail')return;const w=ITEMS[ITEM-1];(LOC.items=LOC.items||[]).push({k:ITEM_NAMES[ITEM-1],idx:ITEM,x:Math.round(clamp(P.x-12,0,WW-24)),y:Math.round(clamp(P.y-20,0,WH-24))});
- setItem(0);popup(w.name+' DROPPED');beep(160,.06,'triangle',.06,-30)}
+ setItem(0);say('- '+w.name);beep(160,.06,'triangle',.06,-30)}
 function drawGItem(it){if(it.lt!==undefined&&!!it.lt!==lightsOn(locId))return; // lt: a sprite that is shown only while the lights of this location are on (1) / off (0)
  const s=it.idx?ITEMS[it.idx-1].img:decorImg(it);if(s)ctx.drawImage(s.f[Math.min(animFrame(s.d,performance.now()),s.f.length-1)],it.x,it.y)}
 // ---- NPCs: a shopkeeper in the skate shop and townfolk: 2 who walk to the shop and back, 5 who walk around the hub; at 23:00 the townfolk walk to the sides of the hub and disappear, at 09:00 they come back ----
@@ -463,6 +457,10 @@ if(/[?&]shoplights=0/.test(location.search))LIGHTSW.skateshop=false;
 const lightsAmt=(h,dn)=>h<LIGHTS_OFF?1:h<LIGHTS_OFF+LIGHTS_FADE?1-smooth((h-LIGHTS_OFF)/LIGHTS_FADE):h<12?0:smooth((dn-.2)/.6); // on: they fade in as the evening gets dark (about 18:30-19:30)
 const clockText=()=>{const h=Math.floor(dayH),m=Math.floor((dayH-h)*60);return WDN[calOf(dayN).wd]+' '+(h<10?'0':'')+h+':'+(m<10?'0':'')+m};
 const hud=()=>{$('sc').textContent=score;$('cb').textContent='x'+combo;$('ba').textContent=Math.round(best)+' px';$('md').textContent=P.walk?'WALK':'RIDE';$('st').textContent=P.fakie?'SWITCH':'REGULAR'};
+const SAY={el:null,t0:-9}; // say(): a short message about what you just did (E, items), small, over your head; it rises a little and fades (SAYT s)
+const SAYT=1.4;function say(t,c){if(!SAY.el){SAY.el=document.createElement('div');SAY.el.className='nm say';$('names').appendChild(SAY.el)}SAY.el.textContent=t;SAY.el.style.color=c||'#e0f8cf';SAY.t0=performance.now();SAY.el.style.display='block'}
+function sayPos(cx,cy){const e=SAY.el;if(!e)return;const a=(performance.now()-SAY.t0)/1000;if(a>SAYT||!P){e.style.display='none';return}const z=P.z+(P.bz||0)-(P.bv||0)+(P.stepY||0);
+ e.style.opacity=Math.min(1,(SAYT-a)/.4);e.style.transform='translate('+((P.x-cx)*CS)+'px,'+((P.y-z-27-a*5-cy)*CS)+'px) translate(-50%,-100%)'}
 function popup(t,c){const p=$('pop');p.textContent=t;p.style.color=c||'#e0f8cf';p.classList.remove('show');void p.offsetWidth;p.classList.add('show')}
 
 // ---- locations: add yours here (a background image or level layers), with limits, obstacles and exits ----
@@ -618,7 +616,7 @@ function zoneSpawn(L,ref){ // where you arrive in a zone of a level (ref: its nu
   if(best)return best}
  return null}
 const tpEntry=()=>{if(!TZM||!P||P.state!=='ground'||P.z>=2||!LOC.tp)return null;const x=P.x|0,y=P.y|0;if(x<0||y<0||x>=MW||y>=MH)return null;const id=TZM[y*MW+x];return id?(LOC._tm&&LOC._tm[id-1])||null:null}; // the teleport entry of the zone you stand in
-function tpGo(t){if(trans)return;if(t.to)goTo({to:t.to,spawn:t.zone!==undefined?{zone:t.zone}:t.spawn});else{popup(t.msg||'COMING SOON','#e8b300');beep(200,.1,'square',.04,-60)}}
+function tpGo(t){if(trans)return;if(t.to)goTo({to:t.to,spawn:t.zone!==undefined?{zone:t.zone}:t.spawn});else{say(t.msg||'COMING SOON','#e8b300');beep(200,.1,'square',.04,-60)}}
 function loadLocation(id,sp){BALLS.length=0;
  if(P&&P.carry)dropCarry();
  const L=LOCS[id];LOC=L;locId=id;WW=L.w;WH=L.h;XMIN=L.x0;XMAX=L.x1;YMIN=L.y0;YMAX=L.y1;
@@ -661,7 +659,7 @@ function goTo(e){trans=true;$('fade').style.opacity=1;const T=LOCS[e.to],need=T&
  Promise.all([new Promise(r=>setTimeout(r,230)),need]).then(()=>{loadLocation(e.to,e.spawn);trans=false;$('fade').style.opacity=0;popup(LOC.name,'#e8b300')})}
 const swNear=()=>{const w=LOC.sw;if(!w||!P||P.state!=='ground'||P.z>=2||P.carry)return null;return Math.hypot(P.x-w.x,P.y-w.y)<=(w.r||14)?{label:lightsOn(locId)?'E: LIGHTS OFF':'E: LIGHTS ON'}:null}; // the light switch: E near LOCS.<loc>.sw={x,y,r}
 const doorNear=()=>{const ds=LOC.doors;if(!ds||!P||P.state!=='ground'||P.z>=2||P.carry)return null;for(const d of ds)if(Math.hypot(P.x-d.x,P.y-d.y)<=(d.r||14))return d;return null}; // doors that only show a message (LOCS.<loc>.doors)
-function toggleLights(){LIGHTSW[locId]=!lightsOn(locId);netLight(locId,lightsOn(locId));popup(lightsOn(locId)?'LIGHTS ON':'LIGHTS OFF','#e8b300');beep(lightsOn(locId)?520:260,.04,'square',.05,0)}
+function toggleLights(){LIGHTSW[locId]=!lightsOn(locId);netLight(locId,lightsOn(locId));say(lightsOn(locId)?'LIGHTS ON':'LIGHTS OFF','#e8b300');beep(lightsOn(locId)?520:260,.04,'square',.05,0)}
 function checkExits(){let near=null; // doors and exits of the current location
  for(const e of LOC.exits){const inside=P.state==='ground'&&P.z<2&&P.x>=e.x0&&P.x<=e.x1&&P.y>=e.y0&&P.y<=e.y1;
   if(e.auto){if(!inside)e.in=false;else if(!e.in){e.in=true;if(e.to)goTo(e);else{popup(e.msg,'#e8b300');beep(200,.1,'square',.04,-60)}}}
@@ -751,15 +749,15 @@ function useKey(){ // E on foot: pick up the nearest kicker / put it down
  const ex=LOC.exits.find(e=>!e.auto&&P.state==='ground'&&P.z<2&&P.x>=e.x0&&P.x<=e.x1&&P.y>=e.y0&&P.y<=e.y1);
  if(ex&&!P.carry){ex.act();return} // E at a door
  if(swNear()){toggleLights();return} // E at the light switch
- {const dd=doorNear();if(dd){popup(dd.msg,'#e8b300');beep(200,.1,'square',.04,-60);return}} // E at a door that is staff only
+ {const dd=doorNear();if(dd){say(dd.msg,'#e8b300');beep(200,.1,'square',.04,-60);return}} // E at a door that is staff only
  if(hasBall()){throwBall();return} // a snowball in your hand: E throws it
  if(!P.carry&&P.state==='ground'&&P.z<2){const it=nearItem();if(it){equipItem(it);return}} // E near an item on the floor
- if(!P.walk||P.state!=='ground'){if(!ITEM&&P.state==='ground'&&snowAt(P.x,P.y,true))popup('WALK (Q) TO MAKE A SNOWBALL','#bcdcee');return}
- if(P.carry){dropCarry();popup('KICKER PLACED');beep(120,.06,'triangle',.06,-20);return}
+ if(!P.walk||P.state!=='ground'){if(!ITEM&&P.state==='ground'&&snowAt(P.x,P.y,true))say('Q: WALK','#bcdcee');return}
+ if(P.carry){dropCarry();say('- KICKER');beep(120,.06,'triangle',.06,-20);return}
  if(P.z>1)return;
  let best=null,bd=24;for(const k of K){const d=Math.hypot(P.x-(k.x+(kdir(k)<0?7:17)),P.y-(k.y+18.5));if(d<bd){bd=d;best=k}}
 if(!best){makeBall();return} // nothing else to do here: on snow, E makes a snowball
- if(best){const stolen=!!best.hold;P.carry=best;P.cox=best.x-P.x;P.coy=best.y-P.y;netKPick(best);popup(stolen?'TOOK THE KICKER!':'CARRYING KICKER (E to put down)');beep(300,.06,'square',.04,80)} // near someone else's kicker, E takes it from them
+ if(best){const stolen=!!best.hold;P.carry=best;P.cox=best.x-P.x;P.coy=best.y-P.y;netKPick(best);say(stolen?'+ KICKER!':'+ KICKER');beep(300,.06,'square',.04,80)} // near someone else's kicker, E takes it from them
 }
 function moveCarried(dt){const k=P.carry;k.dir=P.face; // held on the side you face: walk right = right hand, walk left = left hand
  const tx=P.face>0?-6:-18,ty=-18,st=260*dt; // target offset from your feet; the kicker swings over smoothly
@@ -1301,7 +1299,7 @@ function draw(){
  ctx.setTransform(RS,0,0,RS,0,0);
  const tx=clamp(P.x-VW/2,0,WW-VW),ty=clamp(P.y-CAMY,0,WH-VH);
  if(camX===null){camX=tx;camY=ty}else{camX+=(tx-camX)*.12;camY+=(ty-camY)*.12}
- const cx=Math.round(camX),cy=Math.round(camY);netLabels(cx,cy);carLabels(cx,cy);
+ const cx=Math.round(camX),cy=Math.round(camY);netLabels(cx,cy);carLabels(cx,cy);sayPos(cx,cy);
  ctx.imageSmoothingEnabled=false;ctx.drawImage(world,cx,cy,VW,VH,0,0,VW,VH);
  ctx.save();ctx.translate(-cx,-cy);
  if(LOC.draw)LOC.draw();
@@ -1353,8 +1351,8 @@ const hasBall=()=>SBI>0&&ITEM===SBI,myId=()=>NET.on&&NET.be?NET.be.uid:'me'; // 
 const ballAt=(b,s)=>({x:b.x0+b.vx*s,y:b.y0+b.vy*s,z:b.z0+b.vz*s-SB_G*s*s/2});
 function ballImg(){if(SBC)return SBC;const it=ITEMS[SBI-1],im=it&&it.img;if(!im)return null;SBC=mkc(6,6);SBC.getContext('2d').drawImage(im.f[0],1,8,6,6,0,0,6,6);return SBC} // the ball itself, cut out of the floor sprite (without its shadow)
 function makeBall(){if(!SBI||ITEM||!P.walk||P.state!=='ground'||P.carry||!snowAt(P.x,P.y,true))return false; // something in your hands (umbrella): no snowball, no message
- setItem(SBI);P.melt=0;snowPuff(P.x,P.y,6);noiseSnd(.18,.05,900,'lowpass');popup('SNOWBALL! (E THROW, G DROP)','#bcdcee');return true}
-function shatterHeld(){const f=P.face||1,z=P.z+(P.bz||0)-(P.bv||0)+(P.stepY||0),q={x:P.x+f*6,y:P.y+1,z:z+8};setItem(0);ballEnd({x0:P.x},q,'w');ballSend(['D',(Math.random()*1e9)|0,Math.round(q.x*10),Math.round(q.y*10),Math.round(q.z*10)].join(','))} // G: dropped, it shatters by your hand like on a wall (others see it too: event D)
+ setItem(SBI);P.melt=0;snowPuff(P.x,P.y,6);noiseSnd(.18,.05,900,'lowpass');say('+ SNOWBALL','#bcdcee');return true}
+function shatterHeld(){const f=P.face||1,z=P.z+(P.bz||0)-(P.bv||0)+(P.stepY||0),q={x:P.x+f*6,y:P.y+1,z:z+8};setItem(0);say('- SNOWBALL','#bcdcee');ballEnd({x0:P.x},q,'w');ballSend(['D',(Math.random()*1e9)|0,Math.round(q.x*10),Math.round(q.y*10),Math.round(q.z*10)].join(','))} // G: dropped, it shatters by your hand like on a wall (others see it too: event D)
 function throwBall(){if(!hasBall()||P.state==='bail'||P.state==='grind'||P.state==='stall')return;const d=P.ld||{x:P.face||1,y:0},z=P.z+(P.bz||0)-(P.bv||0)+(P.stepY||0);if(d.x)P.face=d.x>0?1:-1;
  const b={id:(Math.random()*1e9)|0,own:true,vis:true,w:myId(),x0:P.x+d.x*4,y0:P.y+d.y*2,z0:z+SB_Z0,vx:d.x*SB_SPEED+P.vx*.4,vy:d.y*SB_SPEED*.8+P.vy*.4,vz:SB_VZ+Math.max(0,P.vz||0)*.2,t0:srvNow(),s:0};
  Object.assign(b,ballAt(b,0));BALLS.push(b);setItem(0);noiseSnd(.14,.035,2600,'highpass');
@@ -1384,7 +1382,7 @@ function ballsUpdate(dt){
    if(n.sbT<=0){n.sbT=0;n.sbh=false;npcThrow(i,n)}}}
  if(hasBall()){const warm=!LOC.snow||SN.cover<.05||SN.melting;P.melt=warm?(P.melt||0)+dt:0; // no snow here, or it is melting: the snowball melts in your hand (it drips)
   if(warm&&Math.random()<dt*(3+P.melt*2)){const f=P.face||1,z=P.z+(P.bz||0)-(P.bv||0)+(P.stepY||0);FX.push({k:'d',c:'#bcdcee',x:P.x+f*6+(Math.random()-.5)*3,y:P.y-z-7,vx:(Math.random()-.5)*4,vy:6+Math.random()*8,t:0,life:.35+Math.random()*.2,sz:1})}
-  if(P.melt>((!LOC.snow||SN.cover<.05)?SB_HANDMELT:SB_WETMELT)){setItem(0);P.melt=0;popup('SNOWBALL MELTED','#bcdcee');beep(500,.08,'sine',.02,-200)}}
+  if(P.melt>((!LOC.snow||SN.cover<.05)?SB_HANDMELT:SB_WETMELT)){setItem(0);P.melt=0;say('- SNOWBALL (MELTED)','#bcdcee');beep(500,.08,'sine',.02,-200)}}
  const now=srvNow(),rd=wDelay(100);
  for(let i=BALLS.length-1;i>=0;i--){const b=BALLS[i];
   if(b.own){const s1=(now-b.t0)/1000,p0=ballAt(b,b.s),p1=ballAt(b,s1),n=Math.max(1,Math.ceil(Math.hypot(p1.x-p0.x,p1.y-p0.y,p1.z-p0.z)/2));let end=null; // your ball: check the way in 2 px steps
@@ -1529,7 +1527,7 @@ function dropCarry(){const k=P.carry;if(!k)return;P.carry=null;netKDrop(k)}
 function netKSnap(snap){const me=NET.be.uid,now=performance.now();
  for(const k of K){const v=snap['k'+k.id];if(!v||typeof v.x!=='number')continue;
   const c=typeof v.c==='string'?v.c:'';
-  if(P.carry===k){if(c&&c!==me){P.carry=null;NET.be.kdisarm(NET.loc,'k'+k.id);k.c=c;k.tx=v.x;k.ty=v.y;popup('KICKER TAKEN!','#ff6a5c')}continue} // someone took it from you
+  if(P.carry===k){if(c&&c!==me){P.carry=null;NET.be.kdisarm(NET.loc,'k'+k.id);k.c=c;k.tx=v.x;k.ty=v.y;say('- KICKER','#ff6a5c')}continue} // someone took it from you
   k.c=c;if(now<(k.ignoreUntil||0))continue;
   k.tx=v.x;k.ty=v.y;k.dir=v.d<0?-1:1}}
 const netStamp=()=>','+Math.round(performance.now()); // send time, so others can place the pose on their own timeline
