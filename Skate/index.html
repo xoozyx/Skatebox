@@ -13,6 +13,7 @@ html,body,#ui,#touch,canvas{touch-action:manipulation;-ms-touch-action:manipulat
 canvas{image-rendering:pixelated;image-rendering:crisp-edges}
 .gb{position:absolute;padding:0;border:0;background:none;cursor:pointer;line-height:0;z-index:4}
 .gb img{width:100%;height:100%;display:block;image-rendering:pixelated;image-rendering:crisp-edges}
+#phscr{position:absolute;pointer-events:none;image-rendering:pixelated;image-rendering:crisp-edges} /* what the phone's screen shows, drawn in device pixels */
 .gb:hover img{filter:brightness(1.18)}.gb:active img{transform:translateY(var(--px,2px))}.gb:focus{outline:none}
 #pop{position:absolute;left:0;right:0;top:14%;text-align:center;font-weight:bold;font-size:calc(var(--f,4px)*var(--fq,4));text-shadow:var(--sq,2px) var(--sq,2px) 0 #071821;opacity:0;pointer-events:none;line-height:1.2}
 #pop.show{animation:pop 1.2s both}
@@ -29,6 +30,7 @@ canvas{image-rendering:pixelated;image-rendering:crisp-edges}
 #jn-url{width:22em;font-size:calc(var(--f,4px)*var(--fs,2))}
 #jn-status{font-size:calc(var(--f,4px)*var(--fs,2));opacity:.7;text-align:center;max-width:90%}
 #jn-msg{font-size:calc(var(--f,4px)*var(--fs,2));opacity:.8;min-height:1.3em;text-align:center}
+#tip{position:absolute;left:12%;right:12%;top:7%;display:none;z-index:6;padding:calc(var(--px,4px)*3) calc(var(--px,4px)*4);background:rgba(7,24,33,.93);border:calc(var(--px,4px)*1) solid #7aaa8a;color:#e0f8cf;text-align:center;line-height:1.45;font-size:calc(var(--f,4px)*var(--fb,3));text-shadow:var(--sb,1px) var(--sb,1px) 0 #071821;cursor:pointer}#tip.on{display:block}#tip b{display:block;color:#e8b300;font-size:calc(var(--f,4px)*var(--fq,4));text-shadow:var(--sq,2px) var(--sq,2px) 0 #071821;margin-bottom:.25em}#tip i{display:block;font-style:normal;color:#7aaa8a;margin-top:.4em;font-size:calc(var(--f,4px)*var(--fs,2))} /* a one-time tip (first snowball, first umbrella) */
 #hint{position:absolute;left:0;right:0;bottom:6%;text-align:center;font-weight:bold;font-size:calc(var(--f,4px)*var(--fb,3));color:#e8b300;text-shadow:var(--sb,2px) var(--sb,2px) 0 #071821;pointer-events:none;line-height:1.2}#hint:empty{display:none}
 #fade{position:absolute;inset:0;background:#071821;opacity:0;pointer-events:none;transition:opacity .22s}
 #shop{display:none;position:absolute;inset:0;background:rgba(7,24,33,.95);color:#e0f8cf;flex-direction:column;padding:3% 4%;box-sizing:border-box;line-height:1.3;font-weight:bold}
@@ -57,12 +59,12 @@ body.touch #touch{display:block}
 #touch{will-change:transform;transform:translateZ(0)}
 #rr{position:fixed;left:0;top:0;width:100%;height:100%} /* everything of the game; turned a quarter on a touch screen held upright (see fit) */
 </style></head><body>
-<div id="rr"><div id="ui"><canvas id="fr"></canvas><div id="wrap"><canvas id="c"></canvas><div id="names"></div><div id="pop"></div><div id="hint"></div><div id="fade"></div><div id="shop"><div class="sh-title">SKATE SHOP</div><div class="sh-body"><div id="sh-list"></div><canvas id="pv" width="40" height="36"></canvas></div><div class="sh-foot">&uarr;&darr; choose &middot; &larr;&rarr; change &middot; ENTER / ESC to close</div></div>
+<div id="rr"><div id="ui"><canvas id="fr"></canvas><div id="wrap"><canvas id="c"></canvas><div id="names"></div><div id="pop"></div><div id="hint"></div><div id="tip"></div><div id="fade"></div><div id="shop"><div class="sh-title">SKATE SHOP</div><div class="sh-body"><div id="sh-list"></div><canvas id="pv" width="40" height="36"></canvas></div><div class="sh-foot">&uarr;&darr; choose &middot; &larr;&rarr; change &middot; ENTER / ESC to close</div></div>
 <div id="join"><div class="sh-title">PLAY ONLINE?</div><div>YOUR NAME</div><input id="jn-name" maxlength="12" autocomplete="off" spellcheck="false"><div id="jn-urlrow" style="display:none;text-align:center"><div>DATABASE URL</div><input id="jn-url" autocomplete="off" spellcheck="false" placeholder="https://your-project-default-rtdb...."></div><div><button id="jn-on">PLAY ONLINE</button><button id="jn-off">PLAY OFFLINE</button></div><div id="jn-status"></div><div id="jn-msg"></div></div></div>
-<button id="btn-opt" class="gb" tabindex="-1" title="Options (coming soon)"><img alt="Options"></button><button id="btn-chat" class="gb" tabindex="-1" title="Chat (coming soon)"><img alt="Chat"></button>
+<button id="btn-opt" class="gb" tabindex="-1" title="Options (coming soon)"><img alt="Options"></button><button id="btn-chat" class="gb" tabindex="-1" title="Chat (coming soon)"><img alt="Chat"></button><button id="btn-phone" class="gb" tabindex="-1" title="Phone (M)"><img alt="Phone"><canvas id="phscr"></canvas></button>
 <div id="hud"><span>SCORE <b id="sc">0</b></span><span>COMBO <b id="cb">x1</b></span><span>BEST AIR <b id="ba">0</b></span><span>MODE <b id="md">RIDE</b></span><span>STANCE <b id="st">REGULAR</b></span><span>PLAYERS <b id="pl">1</b></span><span>CLOCK <b id="cs">DEVICE</b></span><span>DATE <b id="mo">WINTEMBER</b></span><span>TIME <b id="tm">MON 12:00</b></span></div>
 </div>
-<div id="help">Arrows: hold to push off, tap a side arrow to steer, hold the opposite arrow to brake &middot; S: ollie &middot; A: kickflip (A+&uarr; heelflip, A+&darr; pop shove-it) &middot; D: grab (tap it on the ground or in the air, hold to keep it) &middot; W: 50-50 grind (W+&uarr; nosegrind, W+&darr; 5-0), press near a ledge &middot; E: pick up an item from the floor (umbrella in the skate shop), G: drop it &middot; E on foot on snow with empty hands: make a snowball, E again throws it the way you last moved, G drops it (it shatters); it melts in your hands where there is no snow or while the snow melts &middot; Q: ride / walk (in the air on the board it cancels the trick and you land on foot; on foot: arrows move, S jumps and Q in the air is a CAVEMAN: you draw a skateboard and land on it rolling, E picks up / puts down a kicker; you hold it on the side you're facing) &middot; ENTER: skate shop (or E at the shop door in the hub) &middot; R: reset<br>Ride left into a kicker and press S or A just before the lip for extra pop. Rails grind like ledges. Near a quarter pipe's lip, W is a rock to fakie (W+Left nose stall, W+Right tail stall, W+Up axle stall, W+Down FS axle stall); hold W to hold a stall, S pops you out. Hit a quarter pipe fast enough and you launch off its lip. Spins need S: press S together with Up (frontside) or Down (backside) to spin 180, keep holding the arrow to go on to 360, 540, 720 and 900. Land flips and spins cleanly or you bail! An odd spin (180, 540, 900) switches your stance: you ride with your back to the camera and tricks get SWITCH in front of their names.</div>
+<div id="help">Arrows: hold to push off, tap a side arrow to steer, hold the opposite arrow to brake &middot; S: ollie &middot; A: kickflip (A+&uarr; heelflip, A+&darr; pop shove-it) &middot; D: grab (tap it on the ground or in the air, hold to keep it) &middot; W: 50-50 grind (W+&uarr; nosegrind, W+&darr; 5-0), press near a ledge &middot; E: pick up an item from the floor (umbrella in the skate shop), G: drop it &middot; E on foot on snow with empty hands: make a snowball, E again throws it the way you last moved, M: open / close the phone, G drops it (it shatters); it melts in your hands where there is no snow or while the snow melts &middot; Q: ride / walk (in the air on the board it cancels the trick and you land on foot; on foot: arrows move, S jumps and Q in the air is a CAVEMAN: you draw a skateboard and land on it rolling, E picks up / puts down a kicker; you hold it on the side you're facing) &middot; ENTER: skate shop (or E at the shop door in the hub) &middot; R: reset<br>Ride left into a kicker and press S or A just before the lip for extra pop. Rails grind like ledges. Near a quarter pipe's lip, W is a rock to fakie (W+Left nose stall, W+Right tail stall, W+Up axle stall, W+Down FS axle stall); hold W to hold a stall, S pops you out. Hit a quarter pipe fast enough and you launch off its lip. Spins need S: press S together with Up (frontside) or Down (backside) to spin 180, keep holding the arrow to go on to 360, 540, 720 and 900. Land flips and spins cleanly or you bail! An odd spin (180, 540, 900) switches your stance: you ride with your back to the camera and tricks get SWITCH in front of their names.</div>
 <div id="touch"><div id="joy"><div id="joyk"></div></div>
 <button class="tbtn" data-a="o">OLLIE</button><button class="tbtn" data-a="f">FLIP</button><button class="tbtn" data-a="g">GRAB</button><button class="tbtn" data-a="w">GRIND</button><button class="tbtn" data-a="e">E</button><button class="tbtn sm" data-a="d">DROP</button><button class="tbtn sm" data-a="q">WALK</button><button class="tbtn sm" data-a="s">SHOP</button></div>
 </div>
@@ -78,8 +80,12 @@ let RSMAX=(m=>m?+m[1]:4)(/[?&]rs=(\d+)/.exec(location.search));
 const DEBUG=/[?&]debug\b/.test(location.search); // ?debug: shows the info line under the game window and the hidden collision layers (masks)
 const TOUCH=(()=>{const m=/[?&]touch=(\d)/.exec(location.search);if(m)return m[1]==='1';return matchMedia('(pointer:coarse)').matches||(navigator.maxTouchPoints>0&&'ontouchstart' in window)})(); // touch controls (joystick + buttons over the game); ?touch=1 / ?touch=0 forces them on / off
 if(TOUCH)document.body.classList.add('touch');
-const GM=3,GGAP=7,GBTN=18,GBG=3,GHUD=14,GB=7,GP=6,FRW=VW+2*GB+2*GP,FRH=VH+2*GB+2*GP; // GP: empty space between the frame and the game window // GM: margin, GB: frame border thickness
-const guiImgs={};
+const GM=3,GGAP=7,GBTN=18,GBG=3,GCOL=36,PHS={c:{h:64,scr:[8,26,20,16]},o:{h:98,scr:[5,10,26,30]}},GHUD=14,GB=7,GP=6,FRW=VW+2*GB+2*GP,FRH=VH+2*GB+2*GP; // GP: empty space between the frame and the game window // GM: margin, GB: frame border thickness
+const guiImgs={};let PHOPEN=false,phoneDraw=null; // the phone: closed (clock) or opened (clock, date, weather for 7 game days); phoneDraw is set in start()
+function placePhone(){const s=CS,L=PHOPEN?PHS.o:PHS.c,el=document.getElementById('btn-phone'),c=document.getElementById('phscr'),[sx,sy,sw,sh]=L.scr; // same pixel size as the icons (1 sprite pixel = 1 GUI pixel)
+ el.style.left=(GM+FRW+GGAP)*s+'px';el.style.top=(GM+GBTN+GBG)*s+'px';el.style.width=GCOL*s+'px';el.style.height=L.h*s+'px';
+ const im=guiImgs[PHOPEN?'pho':'phc'];if(im)el.querySelector('img').src=im.src;
+ c.style.left=sx*s+'px';c.style.top=sy*s+'px';c.style.width=sw*s+'px';c.style.height=sh*s+'px';c.width=sw*SC;c.height=sh*SC;if(phoneDraw)phoneDraw(true)}
 function guiLoad(key,name,cb){const i=new Image();i.onload=()=>{guiImgs[key]=i;if(cb)cb()};i.onerror=()=>{if(i.dataset.fb)return;i.dataset.fb='1';i.src=EMB[name]};i.src='assets/'+name}
 function drawFrame(c,S,W=FRW,H=FRH){const img=guiImgs.frame;if(!img)return; // 9-slice: corners as they are, the two-pixel dotted edges repeated to any length
  const g=c.getContext('2d');g.imageSmoothingEnabled=false;g.clearRect(0,0,c.width,c.height);
@@ -110,14 +116,14 @@ let fitDone=false,ROT=false; // ROT: touch screen held upright, the whole game i
 function fit(){
  if(fitDone&&document.activeElement&&document.activeElement.tagName==='INPUT')return; // typing (the on-screen keyboard shrinks the viewport): the picture stays as it is
  fitDone=true;
- const E=id=>document.getElementById(id),stageW=GM+FRW+GGAP+GBTN+GM,stageH=GM+FRH+(DEBUG?GHUD+4:GM);
+ const E=id=>document.getElementById(id),stageW=GM+FRW+GGAP+GCOL+GM,stageH=GM+FRH+(DEBUG?GHUD+4:GM);
  ROT=TOUCH&&innerHeight>innerWidth;const vw=ROT?innerHeight:innerWidth,vh=ROT?innerWidth:innerHeight,IN=safeInsets(),aw=vw-IN.l-IN.r,ah=vh-IN.t-IN.b,dpr=Math.max(1,window.devicePixelRatio||1),k=Math.max(1,Math.floor(Math.min(aw/stageW,ah/stageH)*dpr)),s=k/dpr; // the biggest scale that fits the whole screen, in WHOLE device pixels per game pixel with the real pixel ratio (a rounded ratio, like 3 for 2.625, left thin seams between the scaled pixels)
  SC=k;CS=s;RS=RSMAX>0?Math.min(k,RSMAX):k;
  const place=(el,x,y,w,h)=>{el.style.left=x*s+'px';el.style.top=y*s+'px';if(w!=null){el.style.width=w*s+'px';el.style.height=h*s+'px'}};
  const ui=E('ui');ui.style.width=stageW*s+'px';ui.style.height=stageH*s+'px';ui.style.setProperty('--px',s+'px');
  cv.width=VW*RS;cv.height=VH*RS;cv.style.width=VW*s+'px';cv.style.height=VH*s+'px';place(E('wrap'),GM+GB+GP,GM+GB+GP,VW,VH); // the game window
  const fr=E('fr');fr.width=FRW*SC;fr.height=FRH*SC;fr.style.width=FRW*s+'px';fr.style.height=FRH*s+'px';place(fr,GM,GM);drawFrame(fr,SC);
- place(E('btn-opt'),GM+FRW+GGAP,GM,GBTN,GBTN);place(E('btn-chat'),GM+FRW+GGAP,GM+GBTN+GBG,GBTN,GBTN);
+ place(E('btn-opt'),GM+FRW+GGAP,GM,GBTN,GBTN);place(E('btn-chat'),GM+FRW+GGAP+GBTN,GM,GBTN,GBTN);placePhone(); // the right column (GCOL): options and chat side by side, the phone under them
  const h=E('hud');if(DEBUG){h.style.display='flex';place(h,GM,GM+FRH+2,FRW,GHUD);h.style.fontSize=Math.max(10,Math.min(28,s*4.2))+'px'}else h.style.display='none';
  layoutTouch(vw,vh,IN);
  ui.style.left=IN.l+Math.round((aw-stageW*s)/2*dpr)/dpr+'px';ui.style.top=IN.t+Math.round((ah-stageH*s)/2*dpr)/dpr+'px'; // the picture starts on a whole device pixel
@@ -130,7 +136,10 @@ function fit(){
 guiLoad('frame','GUI/Game_window_frame.png',()=>fit());
 guiLoad('opt','GUI/Options_button.png',i=>{document.querySelector('#btn-opt img').src=guiImgs.opt.src});
 guiLoad('chat','GUI/Chat_button.png',()=>{document.querySelector('#btn-chat img').src=guiImgs.chat.src});
-for(const id of['btn-opt','btn-chat'])document.getElementById(id).addEventListener('mousedown',e=>e.preventDefault()); // buttons do nothing yet, and never steal the keyboard
+guiLoad('phc','GUI/Phone 01 Closed.png',()=>placePhone());guiLoad('pho','GUI/Phone 01 Opened.png');
+function togglePhone(){PHOPEN=!PHOPEN;placePhone()}
+document.getElementById('btn-phone').addEventListener('click',togglePhone); // click: open / close (the buttons drawn on it do nothing yet)
+for(const id of['btn-opt','btn-chat','btn-phone'])document.getElementById(id).addEventListener('mousedown',e=>e.preventDefault()); // buttons do nothing yet, and never steal the keyboard
 addEventListener('resize',fit);addEventListener('orientationchange',()=>setTimeout(fit,200));addEventListener('focusout',e=>{if(e.target&&e.target.tagName==='INPUT')setTimeout(()=>{scrollTo(0,0);fit()},120)});document.addEventListener('fullscreenchange',()=>setTimeout(fit,150));fit();if(document.fonts)document.fonts.ready.then(()=>fit());
 const canRead=i=>{try{const c=document.createElement('canvas');c.width=c.height=1;const g=c.getContext('2d');g.drawImage(i,0,0);g.getImageData(0,0,1,1);return true}catch(e){return false}};
 // ---- animated PNG (APNG): the browser would only draw the first frame to a canvas, so the file is cut into its frames here ----
@@ -234,7 +243,14 @@ function buildPack(O){const BO={},BD={},A={}; // builds the rider for one outfit
   for(const o of['h','v'])BO[o+(v==='back'?'_back':'')]={c:BA[o][0].c,f:BA[o][0].f,w:BA[o][0].w,A:BA[o]}}
  BD.A=A;return{BODY:BD,BOARDS:BO}}
 let PACK=null;
-function setItem(v){ITEM=v;rebuild();if(NET.on)netPush()} // equip / unequip: others see it at once
+function setItem(v){ITEM=v;rebuild();if(NET.on)netPush();if(v)showTip(ITEM_NAMES[v-1])}
+// ---- one-time tips: the first time you get an item, a box explains it (remembered in localStorage skateTips; click it to close, it goes away by itself after TIPT s) ----
+const TIPS={'Snowball 01':['SNOWBALL','E - THROW IT THE WAY YOU LAST MOVED','G - DROP IT (IT SHATTERS)','NO SNOW, OR SNOW MELTING? IT MELTS IN YOUR HAND','TOWNSFOLK MAY THROW ONE BACK!'],
+ 'Umbrella 01':['UMBRELLA','IT STAYS IN YOUR HAND UNTIL YOU DROP IT','G - DROP IT (E PICKS IT UP AGAIN)','HANDS FULL: NO SNOWBALLS']},TIPT=9;let tipTimer=0;
+function showTip(name){const t=TIPS[name];if(!t)return;let seen={};try{seen=JSON.parse(localStorage.getItem('skateTips')||'{}')||{}}catch(e){}if(seen[name])return;seen[name]=1;try{localStorage.setItem('skateTips',JSON.stringify(seen))}catch(e){}
+ const el=$('tip');el.innerHTML='';const b=document.createElement('b');b.textContent=t[0];el.appendChild(b);for(const l of t.slice(1)){const d=document.createElement('div');d.textContent=l;el.appendChild(d)}const i=document.createElement('i');i.textContent='(CLICK TO CLOSE)';el.appendChild(i);
+ el.classList.add('on');clearTimeout(tipTimer);tipTimer=setTimeout(()=>el.classList.remove('on'),TIPT*1000)}
+{const el=document.getElementById('tip');el.addEventListener('click',()=>el.classList.remove('on'));el.addEventListener('mousedown',e=>e.preventDefault())} // equip / unequip: others see it at once
 function rebuild(){PACK=buildPack(Object.assign({item:ITEM},OUT));BODY=PACK.BODY;BOARDS=PACK.BOARDS;useBoard('h')} // the local rider's outfit
 rebuild();
 const shop={open:false,row:0};
@@ -957,8 +973,8 @@ function drawRider(fx,fy){
 
 // ---- traffic: cars now and then; one that hits you bails you, then stops, honks and drives on ----
 // vehicle kinds: w = length of the body (c.x = left end of the body), ox = where the body starts inside the sprite, base = sprite row where the wheels touch the road (= c.yb),
-// fw / rw = front / rear wheel centre measured from the front / rear end, hy = headlight height above the road, hue = [from,to] body colour range that gets recoloured (only pixels with saturation between smin, default .3, and smax), vars = paint jobs (d = hue shift, s = saturation factor, white = near white)
-const VEH={car:{img:carImg,w:35,ox:2,base:36,fw:4,rw:7,hy:16,hue:[18,62],spd:[60,95],vars:[{},{d:-40},{d:85},{d:215},{d:150},{white:1}]},
+// fw / rw = front / rear wheel centre measured from the front / rear end, gy = how many rows above c.yb the wheels touch the ground (the car's sprite stands 4 px higher; default 0), hy = headlight height above the road, hue = [from,to] body colour range that gets recoloured (only pixels with saturation between smin, default .3, and smax), vars = paint jobs (d = hue shift, s = saturation factor, white = near white)
+const VEH={car:{img:carImg,w:35,ox:2,base:36,gy:4,fw:9,rw:6,hy:16,hue:[18,62],spd:[60,95],vars:[{},{d:-40},{d:85},{d:215},{d:150},{white:1}]},
  bus:{img:busImg,w:66,ox:1,base:32,fw:15,rw:11,hy:12,hue:[165,192],spd:[48,70],vars:[{},{d:-60},{d:-150},{d:-175},{d:100},{white:1}]},
  truck:{img:truckImg,w:61,ox:1,base:32,fw:15,rw:11,hy:11,hue:[35,70],smin:.12,smax:.5,spd:[45,68],vars:[{},{d:150,s:1.3},{d:-25,s:1.8},{d:65,s:1.4},{d:205,s:1.2},{white:1}]}}; // truck: only the olive cargo box is repainted (the red lettering, grey cab and windows keep their colours)
 const VKIND=['car','bus','truck']; // vehicle kinds by number (online messages)
@@ -1197,8 +1213,8 @@ function trackUpdate(dt){
   if(p.walk){r.sd=(r.sd||0)+sp*dt;if(r.sd>=6){r.sd=0;r.ss=-(r.ss||1);const fx=p.x+px*.9*r.ss,fy=p.y+py*.9*r.ss;trackPx(fx,fy,1);if(Math.abs(ux)>Math.abs(uy))trackPx(fx-Math.sign(ux),fy,1);else trackPx(fx,fy-Math.sign(uy),1)}r.lx=null}
   else{const ex=p.x-ux*4,ey=p.y-uy*2;if(r.lx!=null&&Math.hypot(ex-r.lx,ey-r.ly)<20){trackLine(r.lx+px,r.ly+py,ex+px,ey+py,1);trackLine(r.lx-px,r.ly-py,ex-px,ey-py,1)}r.lx=ex;r.ly=ey}}
  // vehicles: two wide (2 px) lines of tyre tracks, drawn in the snow layer under the vehicle, starting under its front wheel
- for(const c of CARS){if(c.state==='wait'||c.v<8){c.lx=null;continue}const rx=c.dir>0?c.x+c.w-VEH[c.kind].fw:c.x+VEH[c.kind].fw;
-  if(c.lx!=null&&Math.abs(rx-c.lx)<20)for(const yy of[c.yb-9,c.yb-8,c.yb-2,c.yb-1])trackLine(c.lx,yy,rx,yy,2);c.lx=rx}}
+ for(const c of CARS){if(c.state==='wait'||c.v<8){c.lx=null;continue}const K=VEH[c.kind],rx=(c.dir>0?c.x+c.w-K.fw:c.x+K.fw)-c.dir*2,g=c.yb-(K.gy||0); // from just behind the front wheel (its rear edge) backwards
+  if(c.lx!=null&&Math.abs(rx-c.lx)<20)for(const yy of[g-9,g-8,g-2,g-1])trackLine(c.lx,yy,rx,yy,2);c.lx=rx}} // the near wheels' line on the ground under them, the far wheels' line 7 px further back (up)
 function coldUpdate(dt){if(!LOC||!LOC.snow||SN.cover<.08||FX.length>700)return; // it is cold while snow lies: you breathe out white clouds and cars puff steam from the exhaust
  P.brT=(P.brT===undefined?1:P.brT)-dt;
  if(P.brT<=0){const sp=Math.hypot(P.vx,P.vy);P.brT=1.6-Math.min(.6,sp/110)+Math.random()*.7; // out of breath faster when you go fast
@@ -1654,7 +1670,7 @@ function openShop(){held.length=0;keys.grab=0;keys.ollie=0;keys.grind=0;shop.ope
 function closeShop(){shop.open=false;$('shop').classList.remove('on');netPush()} // others see your new outfit
 
 // ---- controls: edit these to rebind ----
-const BIND={ollie:'KeyS',flip:'KeyA',grab:'KeyD',grind:'KeyW',reset:'KeyR',walk:'KeyQ',use:'KeyE',drop:'KeyG',shop:'Enter'};
+const BIND={ollie:'KeyS',flip:'KeyA',grab:'KeyD',grind:'KeyW',reset:'KeyR',walk:'KeyQ',use:'KeyE',drop:'KeyG',phone:'KeyM',shop:'Enter'};
 const blocked=new Set(); // arrows still held when you arrive in a new location
 const keys={},MOVE={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down'};
 addEventListener('keydown',e=>{
@@ -1668,6 +1684,7 @@ addEventListener('keydown',e=>{
  else if(e.code===BIND.shop){if(!e.repeat)openShop()}
  else if(e.code===BIND.use){if(!e.repeat)useKey()}
  else if(e.code===BIND.drop){if(!e.repeat)dropItem()}
+ else if(e.code===BIND.phone){if(!e.repeat)togglePhone()}
  else if(e.code===BIND.walk){if(!e.repeat)toggleWalk()}
  else if(e.code===BIND.reset)reset()});
 addEventListener('keyup',e=>{if(MOVE[e.code]){blocked.delete(MOVE[e.code]);setDir(MOVE[e.code],0)}else if(e.code===BIND.grab)keys.grab=0;else if(e.code===BIND.ollie)keys.ollie=0;else if(e.code===BIND.grind)keys.grind=0});
@@ -1708,6 +1725,32 @@ if(TOUCH){
 let last=performance.now(),rafN=1,rafK=0,rafT0=0,rafC=0; // rafN: on a 120 / 144 Hz screen only every 2nd frame is drawn (60-72 fps is plenty here and half the work); measured over the first frames, ?nocap=1 turns it off
 
 const PERF=/[?&]perf=1/.test(location.search),PF={n:0,u:0,d:0,w:0,t:performance.now()}; // ?perf=1: every 3 s the console shows fps and the main-thread time of update and draw (the painting itself runs on the GPU / compositor and is not in these numbers)
+// ---- the phone's screen: game time (HH:MM, LCD digits), and when opened also the month name, weekday and real year, and the weather plan for today and the next 6 game days ----
+// The clock uses 3x5 pixel digits (DIG) at the phone's own pixel size; other text is PixelFont in whole device pixels per font pixel (f, as big as fits), made hard-edged; weather icons are 7x7 pixel pictures.
+{const PIC={none:['...Y...','.Y.Y.Y.','..YYY..','YYYYYYY','..YYY..','.Y.Y.Y.','...Y...'],rain:['.CCC...','CCCCCC.','CCCCCCC','.......','.B.B.B.','B.B.B..','.......'],snow:['...W...','.W.W.W.','..WWW..','WWW.WWW','..WWW..','.W.W.W.','...W...']},
+  PCOL={Y:'#e8b300',C:'#9fb8c8',B:'#4fa3e0',W:'#e8f6ff'},WXW={none:'SUN',rain:'RAIN',snow:'SNOW'},TXT='#e0f8cf',DIM='#7aaa8a',HI='#e8b300';
+ const DIG=['111101101101111','010110010010111','111001111100111','111001111001111','101101111001001','111100111001111','111100111101111','111001001001001','111101111101111','111101111001111'];
+ let key='',fontOk=false;if(document.fonts&&document.fonts.load)document.fonts.load('8px PixelFont').then(()=>{fontOk=true;key=''}).catch(()=>{});else fontOk=true;
+ phoneDraw=force=>{const c=document.getElementById('phscr');if(!c||!c.width)return;
+  const h=Math.floor(dayH),mi=Math.floor((dayH-h)*60),hm=String(h).padStart(2,'0')+String(mi).padStart(2,'0'),blink=Math.floor(Date.now()/500)%2,cal=calOf(dayN),yr=new Date(istMs()).getUTCFullYear();
+  const days=[];if(PHOPEN)for(let i=0;i<7;i++){const d=calOf(dayN+i);days.push([WDN[d.wd],d.wx])}
+  const k=hm+blink+'|'+(PHOPEN?cal.name+cal.wd+yr+days.join():'')+'|'+c.width+'|'+fontOk;if(!force&&k===key)return;key=k;
+  const g=c.getContext('2d'),W=c.width,H=c.height,P=SC;g.clearRect(0,0,W,H);g.textBaseline='top'; // P: device pixels per phone pixel
+  const clock=(x,y,sc)=>{g.fillStyle=TXT;let cx=x;for(let n=0;n<4;n++){const d=DIG[+hm[n]];for(let i=0;i<15;i++)if(d[i]==='1')g.fillRect(cx+(i%3)*sc,y+((i/3)|0)*sc,sc,sc);cx+=4*sc;if(n===1){if(blink)g.fillRect(cx,y+sc,sc,sc),g.fillRect(cx,y+3*sc,sc,sc);cx+=2*sc}}}; // HH:MM, the colon blinks
+  const tw=(t,f)=>{g.font=8*f+'px PixelFont,PixelFontSymbols,monospace';return Math.ceil(g.measureText(t).width)};
+  const txt=(t,f,x,y,col)=>{g.font=8*f+'px PixelFont,PixelFontSymbols,monospace';g.fillStyle=col;g.fillText(t,Math.round(x),Math.round(y))};
+  const crisp=()=>{const im=g.getImageData(0,0,W,H),d=im.data;for(let i=3;i<d.length;i+=4)d[i]=d[i]>=110?255:0;g.putImageData(im,0,0)};
+  if(!PHOPEN){const sc=Math.max(1,Math.min(P,Math.floor(Math.min((W-2)/17,(H-2)/5))));clock(Math.floor((W-17*sc)/2),Math.floor((H-5*sc)/2),sc);return} // closed: only the clock
+  const sc=Math.max(1,Math.min(P,Math.floor((W-2)/17))),mon=cal.name.toUpperCase(),l2=WDN[cal.wd]+' '+yr;
+  const rowW=f=>tw('WED',f)+3*f+7*f+3*f+tw('SNOW',f),hdr=f=>5*sc+sc+18*f+3*f; // header: clock, month, weekday + year, a line
+  let f=1;while(Math.max(tw(mon,f+1),tw(l2,f+1),rowW(f+1))<=W-2&&hdr(f+1)+7*8*(f+1)<=H-1)f++;
+  const rh=Math.max(8*f,Math.min(10*f,Math.floor((H-1-hdr(f))/7)));let y=Math.max(0,Math.floor((H-hdr(f)-7*rh)/2));
+  clock(Math.floor((W-17*sc)/2),y,sc);y+=6*sc;txt(mon,f,(W-tw(mon,f))/2,y,TXT);y+=9*f;txt(l2,f,(W-tw(l2,f))/2,y,DIM);y+=9*f+f;
+  g.fillStyle=DIM;g.fillRect(f*2,y,W-f*4,Math.max(1,f>>1));y+=2*f;
+  const x0=Math.floor((W-rowW(f))/2),xi=x0+tw('WED',f)+3*f,xw=xi+10*f;
+  days.forEach(([d,wx],i)=>{const yy=y+i*rh;txt(d,f,x0,yy,i?TXT:HI);txt(WXW[wx]||'',f,xw,yy,i?TXT:HI)});crisp(); // today in yellow
+  days.forEach(([d,wx],i)=>{const yy=y+i*rh,Pc=PIC[wx]||PIC.none;for(let r=0;r<7;r++)for(let q=0;q<7;q++){const ch=Pc[r][q];if(ch!=='.'){g.fillStyle=PCOL[ch];g.fillRect(xi+q*f,yy+r*f,f,f)}}})};
+ placePhone();setInterval(()=>phoneDraw(false),250)} // the game minute changes every 0.6 s of real time
 (function loop(t){
  if(rafC<40){rafC++;if(rafC===5)rafT0=t;if(rafC===40&&!/[?&]nocap=1/.test(location.search))rafN=Math.max(1,Math.floor(1000/((t-rafT0)/35)/55))}
  else if(rafN>1&&(++rafK%rafN)){requestAnimationFrame(loop);return}
