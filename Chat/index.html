@@ -43,6 +43,14 @@
   #users .u:hover { text-decoration: underline; }
   #users .u.me { cursor: default; text-decoration: none; opacity: .6; }
   #users .l { color: var(--dim); }
+  /* a narrow chat (upright on a phone): who is online is a strip under the tabs, the messages get the whole width */
+  @media (max-width: 420px) {
+    #bar { flex-wrap: wrap; gap: 0 8px; padding: 6px 10px; }
+    #main { flex-direction: column; }
+    #users { order: -1; width: auto; align-self: stretch; max-height: 4.4em; margin: 6px 10px 0; display: flex; flex-wrap: wrap; gap: 0 .9em; }
+    #users .l { display: none; }
+    #log, .log { padding: 8px 10px; }
+  }
   .line { white-space: pre-wrap; word-break: break-word; }
   .ts { color: var(--dim); }
   .sys { color: var(--dim); }
