@@ -183,7 +183,7 @@ function chatWaitStart(){clearTimeout(chatWaitT);chatWaitT=setTimeout(()=>{if(CH
 function chatStatus(m){ // messages from the chat page about itself
  if(m.down)chatBroken();
  if(typeof m.tab==='string'&&CHATOPEN&&m.tab.startsWith('dm:'))dmSeen(m.tab.slice(3));
- if(m.ready){CHATOK=true;clearTimeout(chatWaitT);clearTimeout(chatRetryT);chatSetDown(false);const w=chatWin();try{w.chatLocalAll(LMSG);w.chatUsers(CUSERS)}catch(e){}} // a (re)loaded chat page gets what it missed
+ if(m.ready){CHATOK=true;setTimeout(chatUnfocus,0);clearTimeout(chatWaitT);clearTimeout(chatRetryT);chatSetDown(false);const w=chatWin();try{w.chatLocalAll(LMSG);w.chatUsers(CUSERS)}catch(e){}} // a (re)loaded chat page gets what it missed
  if(m.online===false&&CHATOK){clearTimeout(chatOffT);chatOffT=setTimeout(()=>chatSetDown(true),CHATOFF*1000)}
  if(m.online===true){clearTimeout(chatOffT);if(CHATOK)chatSetDown(false)}}
 function chatDoc(){try{return document.getElementById('ch-frame').contentDocument}catch(e){return null}} // null when the chat is on another website (then it is shown as it is)
@@ -192,7 +192,7 @@ function chatFocus(){const f=document.getElementById('ch-frame');try{f.contentWi
 function chatLoaded(){const d=chatDoc();if(!d)return;
  if(!d.getElementById('log')){chatBroken();return} // a 404 page (the Chat folder is missing)
  const st=d.createElement('style');st.textContent=':root{--bg:#071820;--fg:#e0f8cf;--dim:#7aaa8a;--accent:#e8b300;--err:#e07a6b}#bar,#row{border-color:#1d3326!important}#gate-nick{background:#0b1410!important;border-color:#3b6b4c!important}#users{border-color:#1d3326!important}'+(TOUCH?'#in,#gate-nick{font-size:max(16px,1em)!important}#bar{order:-2}#row{order:-1;border-top:0!important;border-bottom:1px solid #1d3326;padding:8px 12px}#esc{display:none!important}':''); // the game's colours; on touch screens inputs stay 16 px so iPhones do not zoom in
- d.head.appendChild(st);chatSize();
+ d.head.appendChild(st);chatSize();chatUnfocus();
  d.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();closeChat()}});if(CHATOPEN){const lg=d.getElementById('log');if(lg)lg.scrollTop=lg.scrollHeight;chatFocus()}}
 function openChat(){if(CHATOPEN||!CHATREADY||CHATDOWN)return;CHATOPEN=true;document.getElementById('chat').classList.add('on');document.body.classList.add('chat');if(chatHook)chatHook();
  const f=document.getElementById('ch-frame');
@@ -202,7 +202,9 @@ function chatLoad(){const f=document.getElementById('ch-frame');if(location.prot
  if(!f.getAttribute('src')){f.addEventListener('load',chatLoaded);chatWaitStart();f.src=CHAT_URL+'?name='+encodeURIComponent(CHATNAME);return false}return true} // the chat is loaded (hidden) as soon as you join, so new messages show in the game
 function closeChat(){if(!CHATOPEN)return;CHATOPEN=false;document.getElementById('chat').classList.remove('on');document.body.classList.remove('chat');
  const a=chatDoc()&&chatDoc().activeElement;if(a&&a.blur)a.blur();if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();window.focus();if(TOUCH)setTimeout(fit,150)} // the keyboard goes back to the game
-document.getElementById('btn-chat').addEventListener('click',()=>CHATOPEN?closeChat():openChat()); // grey (before you join, or chat unavailable): does nothing
+document.getElementById('btn-chat').addEventListener('click',()=>CHATOPEN?closeChat():openChat());
+function chatUnfocus(){if(CHATOPEN)return;const a=document.activeElement;if(a&&a.id==='ch-frame'){try{const d=chatDoc();if(d&&d.activeElement&&d.activeElement.blur)d.activeElement.blur()}catch(e){}a.blur();try{window.focus()}catch(e){}}} // the hidden chat page took the keyboard: give it back to the game
+addEventListener('blur',()=>setTimeout(chatUnfocus,0)); // the page loses focus to the hidden chat (it is loaded in online mode while you play) // grey (before you join, or chat unavailable): does nothing
 // ---- chat in the game window: the last FEEDN messages at the bottom left, each for FEEDT seconds; Enter opens a line to write one (Enter sends, Esc cancels) ----
 const FEEDN=5,FEEDT=15;
 function nameCol(n){let h=0;for(const c of n)h=(h*31+c.charCodeAt(0))%360;return 'hsl('+h+' 55% 65%)'} // the same colour as in the chat

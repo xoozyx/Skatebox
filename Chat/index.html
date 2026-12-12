@@ -93,7 +93,7 @@
 <body>
 <div id="bar"><span id="title">chat — last 100 messages</span><span id="tabs" hidden></span><span><span id="esc" hidden>esc: close</span><span id="status">connecting…</span></span></div>
 <div id="main"><div id="logs"><div id="log" aria-live="polite"></div><div id="log-loc" class="log" hidden></div></div><div id="users" hidden></div></div>
-<div id="row"><span id="prompt"></span><input id="in" maxlength="500" autocomplete="off" autocapitalize="off" spellcheck="false" autofocus></div>
+<div id="row"><span id="prompt"></span><input id="in" maxlength="500" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
 
 <div id="gate" hidden role="dialog" aria-modal="true" aria-labelledby="gate-title">
   <div id="gate-box">
@@ -155,6 +155,9 @@ function setNick(n) {
 setNick(nick);
 
 /* opened from the game (chat/index.html?name=...): the player's name from the game is the chat name (spaces become _) */
+/* focus only when this page can be seen: hidden inside the game it must never take the keyboard from the game */
+function canFocus() { try { return !window.frameElement || window.frameElement.offsetParent !== null; } catch (e) { return true; } }
+function focusIn(el) { if (el && canFocus()) el.focus(); }
 const GAME_NAME = (new URLSearchParams(location.search).get("name") || "").trim().replace(/\s+/g, "_").replace(/[^\w\-.]/g, "").slice(0, 20);
 if (GAME_NAME) setNick(GAME_NAME);
 
@@ -279,8 +282,8 @@ if (!hasAccepted()) {
     const okEl = document.getElementById("gate-ok");
     const errEl = document.getElementById("gate-err");
     gate.hidden = false;
-    if (GAME_NAME) { document.getElementById("gate-nickrow").hidden = true; okEl.focus(); }  // the name comes from the game: only the rules
-    else nameEl.focus();
+    if (GAME_NAME) { document.getElementById("gate-nickrow").hidden = true; focusIn(okEl); }  // the name comes from the game: only the rules
+    else focusIn(nameEl);
     okEl.addEventListener("keydown", e => { if (e.key === "Enter") enter(); });
     function enter() {
       const n = GAME_NAME || nameEl.value.trim();
@@ -295,7 +298,7 @@ if (!hasAccepted()) {
       setNick(n);
       try { localStorage.setItem(ACCEPT_KEY, "1"); } catch (e) {}
       gate.hidden = true;
-      inEl.focus();
+      focusIn(inEl);
       resolve();
     }
     document.getElementById("gate-go").addEventListener("click", enter);
@@ -558,10 +561,11 @@ inEl.addEventListener("keydown", e => {
 });
 
 document.addEventListener("click", () => {
-  if (!getSelection().toString()) inEl.focus();
+  if (!getSelection().toString()) focusIn(inEl);
 });
 
 sys("type a message and press Enter. /help for commands.");
+if (!window.frameElement) focusIn(inEl);  // on its own page the input starts focused (inside the game, the game decides)
 </script>
 </body>
 </html>
