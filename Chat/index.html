@@ -75,9 +75,11 @@
       <li>The owner can delete any message, rename you, or block you from posting at any time.</li>
       <li>Your nickname and messages are visible to everyone in the chat. Your browser remembers your nickname on this device.</li>
     </ul>
+    <div id="gate-nickrow">
     <label for="gate-nick">Choose a nickname</label>
     <input id="gate-nick" maxlength="20" autocomplete="off" autocapitalize="off" spellcheck="false">
     <div class="hint">2–20 characters: letters, numbers, _ - .</div>
+    </div>
     <label class="check"><input type="checkbox" id="gate-ok"> <span>I have read the rules and agree to follow them.</span></label>
     <div id="gate-err" class="err" role="alert"></div>
     <button id="gate-go" type="button">Enter chat</button>
@@ -121,6 +123,10 @@ function setNick(n) {
 }
 setNick(nick);
 
+/* opened from the game (chat/index.html?name=...): the player's name from the game is the chat name (spaces become _) */
+const GAME_NAME = (new URLSearchParams(location.search).get("name") || "").trim().replace(/\s+/g, "_").replace(/[^\w\-.]/g, "").slice(0, 20);
+if (GAME_NAME) setNick(GAME_NAME);
+
 /* first-visit screen: rules + nickname (change the "v1" key to show it to everyone again) */
 const ACCEPT_KEY = "chat-accepted-v1";
 function hasAccepted() {
@@ -133,10 +139,12 @@ if (!hasAccepted()) {
     const okEl = document.getElementById("gate-ok");
     const errEl = document.getElementById("gate-err");
     gate.hidden = false;
-    nameEl.focus();
+    if (GAME_NAME) { document.getElementById("gate-nickrow").hidden = true; okEl.focus(); }  // the name comes from the game: only the rules
+    else nameEl.focus();
+    okEl.addEventListener("keydown", e => { if (e.key === "Enter") enter(); });
     function enter() {
-      const n = nameEl.value.trim();
-      if (!/^[\w\-.]{2,20}$/.test(n)) {
+      const n = GAME_NAME || nameEl.value.trim();
+      if (!GAME_NAME && !/^[\w\-.]{2,20}$/.test(n)) {
         errEl.textContent = "Nickname must be 2–20 characters: letters, numbers, _ - .";
         return;
       }
@@ -184,6 +192,7 @@ try {
 } catch (e) {
   statusEl.textContent = "not configured";
   sys("Config error: " + e.message, "err");
+  toGame({ down: true });
   throw e;
 }
 
@@ -198,6 +207,7 @@ try {
 } catch (e) {
   statusEl.textContent = "not signed in";
   sys("Sign-in failed: " + e.message + " (enable Anonymous sign-in in Firebase Authentication)", "err");
+  toGame({ down: true });
   throw e;
 }
 
@@ -227,6 +237,7 @@ try {
 } catch (e) {
   statusEl.textContent = "error";
   sys("Cannot read data: " + e.message + " (check the database rules)", "err");
+  toGame({ down: true });
   throw e;
 }
 
@@ -240,6 +251,7 @@ try {
 } catch (e) {
   statusEl.textContent = "error";
   sys("Cannot save profile: " + e.message + " (check the database rules)", "err");
+  toGame({ down: true });
   throw e;
 }
 onValue(meRef, snap => {
@@ -254,6 +266,7 @@ onValue(ref(db, ".info/connected"), snap => {
   const on = snap.val() === true;
   statusEl.textContent = on ? "online" : "offline";
   statusEl.className = on ? "on" : "";
+  toGame({ online: on });
   if (on) {
     onDisconnect(meRef).update({ online: false, lastSeen: serverTimestamp() })
       .then(() => update(meRef, { online: true, lastSeen: serverTimestamp() }))
@@ -271,6 +284,15 @@ onValue(ref(db, "blocked/" + uid), snap => {
   }
   inEl.placeholder = blocked ? "posting is disabled" : "";
 });
+
+/* the game (when this chat is inside it): new messages go to its message lines, and chatSend() lets it post */
+function toGame(o) {
+  try { if (window.parent !== window && typeof window.parent.skateChatMsg === "function") window.parent.skateChatMsg(o); } catch (e) {}
+}
+let lastOld = null;  // the newest message from before we connected: that one and older ones are history, not new
+try {
+  (await get(query(messages, orderByKey(), limitToLast(1)))).forEach(s => { lastOld = s.key; });
+} catch (e) {}
 
 /* messages */
 onChildAdded(windowQuery, snap => {
@@ -292,6 +314,7 @@ onChildAdded(windowQuery, snap => {
   nodes.set(snap.key, d);
   addLine(d);
   refreshNames();
+  toGame({ key: snap.key, uid: m.uid || "", name: names[m.uid] || m.name || "unknown", text: m.text, old: lastOld !== null && snap.key <= lastOld });
 });
 
 onChildRemoved(windowQuery, snap => {
@@ -321,7 +344,26 @@ async function send(text) {
   }
 }
 
+/* used by the game's quick chat line: returns "" or an error text */
+window.chatSend = async raw => {
+  const text = String(raw || "").trim().slice(0, 500);
+  if (!text) return "";
+  if (text.startsWith("/")) { command(text); return ""; }
+  if (blocked) { sys("You are blocked from posting.", "err"); return "You are blocked from posting."; }
+  try {
+    await push(messages, { uid, text, ts: serverTimestamp() });
+    trim();
+    return "";
+  } catch (e) {
+    sys("send failed: " + e.message, "err");
+    return "Send failed: " + e.message;
+  }
+};
+
+toGame({ ready: true });  // the game's quick chat can post now
+
 async function rename(n) {
+  if (GAME_NAME) return sys("Your chat name is your player name from the game.", "err");
   const clean = n.replace(/[^\w\-.]/g, "").slice(0, 20);
   if (clean.length < 2) return sys("usage: /nick <name>  (2–20 characters: letters, numbers, _ - .)", "err");
   if (locked) return sys("Your name was set by the admin and can't be changed.", "err");
