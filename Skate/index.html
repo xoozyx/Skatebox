@@ -13,6 +13,7 @@ html,body,#ui,#touch,canvas{touch-action:manipulation;-ms-touch-action:manipulat
 canvas{image-rendering:pixelated;image-rendering:crisp-edges}
 .gb{position:absolute;padding:0;border:0;background:none;cursor:pointer;line-height:0;z-index:4}
 .gb img{width:100%;height:100%;display:block;image-rendering:pixelated;image-rendering:crisp-edges}
+#phmail{position:absolute;display:none;cursor:pointer;z-index:1} /* over the mail icon on the phone screen: opens the conversation */
 #phscr{position:absolute;pointer-events:none;image-rendering:pixelated;image-rendering:crisp-edges} /* what the phone's screen shows, drawn in device pixels */
 .gb:hover img{filter:brightness(1.18)}.gb:active img{transform:translateY(var(--px,2px))}.gb:focus{outline:none}
 #pop{position:absolute;left:0;right:0;top:14%;text-align:center;font-weight:bold;font-size:calc(var(--f,4px)*var(--fq,4));text-shadow:var(--sq,2px) var(--sq,2px) 0 #071821;opacity:0;pointer-events:none;line-height:1.2}
@@ -77,7 +78,7 @@ body.chat #touch{display:none!important} /* no joystick / buttons over the chat 
 </style></head><body>
 <div id="rr"><div id="ui"><canvas id="fr"></canvas><div id="wrap"><canvas id="c"></canvas><div id="names"></div><div id="pop"></div><div id="hint"></div><div id="fade"></div><div id="shop"><div class="sh-title">SKATE SHOP</div><div class="sh-body"><div id="sh-list"></div><canvas id="pv" width="40" height="36"></canvas></div><div class="sh-foot">&uarr;&darr; choose &middot; &larr;&rarr; change &middot; ENTER / ESC to close</div></div>
 <div id="join"><img id="jn-logo" alt="SKATEBOX"><div>YOUR NAME</div><input id="jn-name" maxlength="12" autocomplete="off" spellcheck="false"><div id="jn-urlrow" style="display:none;text-align:center"><div>DATABASE URL</div><input id="jn-url" autocomplete="off" spellcheck="false" placeholder="https://your-project-default-rtdb...."></div><div><button id="jn-on" disabled>PLAY ONLINE</button><button id="jn-off" disabled>SOLO MODE</button></div><div id="jn-status"></div><div id="jn-msg"></div></div><div id="feed"></div><div id="fast"><span id="fast-who"></span><input id="fast-in" maxlength="500" autocomplete="off" autocapitalize="off" spellcheck="false"></div><div id="chat"><iframe id="ch-frame" title="Chat"></iframe></div></div>
-<button id="btn-opt" class="gb" tabindex="-1" title="Options (coming soon)"><img alt="Options"></button><button id="btn-chat" class="gb off" tabindex="-1" title="Chat (choose online or solo mode first)"><img alt="Chat"></button><button id="btn-phone" class="gb" tabindex="-1" title="Phone (M)"><img alt="Phone"><canvas id="phscr"></canvas></button>
+<button id="btn-opt" class="gb" tabindex="-1" title="Options (coming soon)"><img alt="Options"></button><button id="btn-chat" class="gb off" tabindex="-1" title="Chat (choose online or solo mode first)"><img alt="Chat"></button><button id="btn-phone" class="gb" tabindex="-1" title="Phone (M)"><img alt="Phone"><canvas id="phscr"></canvas><span id="phmail" title="New direct message"></span></button>
 <div id="hud"><span>SCORE <b id="sc">0</b></span><span>COMBO <b id="cb">x1</b></span><span>BEST AIR <b id="ba">0</b></span><span>MODE <b id="md">RIDE</b></span><span>STANCE <b id="st">REGULAR</b></span><span>PLAYERS <b id="pl">1</b></span><span>CLOCK <b id="cs">DEVICE</b></span><span>DATE <b id="mo">WINTEMBER</b></span><span>TIME <b id="tm">MON 12:00</b></span></div>
 </div>
 <div id="help">Arrows: hold to push off, tap a side arrow to steer, hold the opposite arrow to brake &middot; S: ollie &middot; A: kickflip (A+&uarr; heelflip, A+&darr; pop shove-it) &middot; D: grab (tap it on the ground or in the air, hold to keep it) &middot; W: 50-50 grind (W+&uarr; nosegrind, W+&darr; 5-0), press near a ledge &middot; E: pick up an item from the floor (umbrella in the skate shop), G: drop it &middot; E on foot on snow with empty hands: make a snowball, E again throws it the way you last moved, M: open / close the phone, G drops it (it shatters); it melts in your hands where there is no snow or while the snow melts &middot; Q: ride / walk (in the air on the board it cancels the trick and you land on foot; on foot: arrows move, S jumps and Q in the air is a CAVEMAN: you draw a skateboard and land on it rolling, E picks up / puts down a kicker; you hold it on the side you're facing) &middot; E next to the shopkeeper (in the skate shop): the shop menu (E, Enter or Esc closes it) &middot; R: reset<br>Ride left into a kicker and press S or A just before the lip for extra pop. Rails grind like ledges. Near a quarter pipe's lip, W is a rock to fakie (W+Left nose stall, W+Right tail stall, W+Up axle stall, W+Down FS axle stall); hold W to hold a stall, S pops you out. Hit a quarter pipe fast enough and you launch off its lip. Spins need S: press S together with Up (frontside) or Down (backside) to spin 180, keep holding the arrow to go on to 360, 540, 720 and 900. Land flips and spins cleanly or you bail! An odd spin (180, 540, 900) switches your stance: you ride with your back to the camera and tricks get SWITCH in front of their names.</div>
@@ -97,11 +98,13 @@ const DEBUG=/[?&]debug\b/.test(location.search); // ?debug: shows the info line 
 const TOUCH=(()=>{const m=/[?&]touch=(\d)/.exec(location.search);if(m)return m[1]==='1';return matchMedia('(pointer:coarse)').matches||(navigator.maxTouchPoints>0&&'ontouchstart' in window)})(); // touch controls (joystick + buttons over the game); ?touch=1 / ?touch=0 forces them on / off
 if(TOUCH)document.body.classList.add('touch');
 const GM=3,GGAP=7,GBTN=18,GBG=3,GIG=4,GCOL=2*GBTN+GIG,PHS={c:{h:64,scr:[8,26,20,16]},o:{h:98,scr:[5,10,26,30]}},GHUD=14,GB=7,GP=6,FRW=VW+2*GB+2*GP,FRH=VH+2*GB+2*GP; // GP: empty space between the frame and the game window // GM: margin, GB: frame border thickness
-const guiImgs={};let PHOPEN=false,phoneDraw=null; // the phone: closed (clock) or opened (clock, date, weather for 7 game days); phoneDraw is set in start()
+const guiImgs={};let PHOPEN=false,phoneDraw=null;var DMNEW=[];const MAIL=['YYYYY','YY.YY','Y.Y.Y','YYYYY'],MAILW=5,MAILH=4; // DMNEW, MAIL: see unread direct messages // the phone: closed (clock) or opened (clock, date, weather for 7 game days); phoneDraw is set in start()
 function placePhone(){const s=CS,L=PHOPEN?PHS.o:PHS.c,el=document.getElementById('btn-phone'),c=document.getElementById('phscr'),[sx,sy,sw,sh]=L.scr; // same pixel size as the icons (1 sprite pixel = 1 GUI pixel)
  el.style.left=(GM+FRW+GGAP+(GCOL-36)/2)*s+'px';el.style.top=(GM+GBTN+GBG)*s+'px';el.style.width=36*s+'px';el.style.height=L.h*s+'px';
  const im=guiImgs[PHOPEN?'pho':'phc'];if(im)el.querySelector('img').src=im.src;
- c.style.left=sx*s+'px';c.style.top=sy*s+'px';c.style.width=sw*s+'px';c.style.height=sh*s+'px';c.width=sw*SC;c.height=sh*SC;if(phoneDraw)phoneDraw(true)}
+ c.style.left=sx*s+'px';c.style.top=sy*s+'px';c.style.width=sw*s+'px';c.style.height=sh*s+'px';c.width=sw*SC;c.height=sh*SC;
+ const m=document.getElementById('phmail');m.style.left=(sx+sw-MAILW-2)*s+'px';m.style.top=sy*s+'px';m.style.width=(MAILW+2)*s+'px';m.style.height=(MAILH+2)*s+'px';m.style.display=DMNEW.length?'block':'none'; // the icon plus one phone pixel around it
+ if(phoneDraw)phoneDraw(true)}
 function guiLoad(key,name,cb){const i=new Image();i.onload=()=>{guiImgs[key]=i;if(cb)cb()};i.onerror=()=>{if(i.dataset.fb)return;i.dataset.fb='1';i.src=EMB[name]};i.src='assets/'+name}
 function drawFrame(c,S,W=FRW,H=FRH){const img=guiImgs.frame;if(!img)return; // 9-slice: corners as they are, the two-pixel dotted edges repeated to any length
  const g=c.getContext('2d');g.imageSmoothingEnabled=false;g.clearRect(0,0,c.width,c.height);
@@ -158,7 +161,8 @@ guiLoad('logo','GUI/Logo.png',()=>{document.getElementById('jn-logo').src=guiImg
 guiLoad('chat','GUI/Chat_button.png',()=>{document.querySelector('#btn-chat img').src=guiImgs.chat.src});
 guiLoad('phc','GUI/Phone 01 Closed.png',()=>placePhone());guiLoad('pho','GUI/Phone 01 Opened.png');
 function togglePhone(){PHOPEN=!PHOPEN;placePhone()}
-document.getElementById('btn-phone').addEventListener('click',togglePhone); // click: open / close (the buttons drawn on it do nothing yet)
+document.getElementById('btn-phone').addEventListener('click',togglePhone);
+document.getElementById('phmail').addEventListener('click',e=>{e.stopPropagation();dmOpen()}); // the mail icon does not open / close the phone // click: open / close (the buttons drawn on it do nothing yet)
 for(const id of['btn-opt','btn-chat','btn-phone'])document.getElementById(id).addEventListener('mousedown',e=>e.preventDefault()); // the buttons never steal the keyboard
 // ---- chat: the separate chat app (CHAT_URL, the Chat folder next to the Skate folder) shown in an iframe over the whole game window. Loaded on the first open and then kept, so it stays connected and keeps its messages. ----
 const CHAT_URL='../Chat/index.html'; // where the chat is, seen from this index.html
@@ -175,6 +179,7 @@ function chatRetry(){const f=document.getElementById('ch-frame');chatWaitStart()
 function chatWaitStart(){clearTimeout(chatWaitT);chatWaitT=setTimeout(()=>{if(CHATOK)return;const d=chatDoc(),g=d&&d.getElementById('gate');if(g&&!g.hidden)return;chatBroken()},CHATWAIT*1000)} // waiting for the rules to be accepted is not an error
 function chatStatus(m){ // messages from the chat page about itself
  if(m.down)chatBroken();
+ if(typeof m.tab==='string'&&CHATOPEN&&m.tab.startsWith('dm:'))dmSeen(m.tab.slice(3));
  if(m.ready){CHATOK=true;clearTimeout(chatWaitT);clearTimeout(chatRetryT);chatSetDown(false);const w=chatWin();try{w.chatLocalAll(LMSG);w.chatUsers(CUSERS)}catch(e){}} // a (re)loaded chat page gets what it missed
  if(m.online===false&&CHATOK){clearTimeout(chatOffT);chatOffT=setTimeout(()=>chatSetDown(true),CHATOFF*1000)}
  if(m.online===true){clearTimeout(chatOffT);if(CHATOK)chatSetDown(false)}}
@@ -188,7 +193,8 @@ function chatLoaded(){const d=chatDoc();if(!d)return;
  d.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();closeChat()}});if(CHATOPEN){const lg=d.getElementById('log');if(lg)lg.scrollTop=lg.scrollHeight;chatFocus()}}
 function openChat(){if(CHATOPEN||!CHATREADY||CHATDOWN)return;CHATOPEN=true;document.getElementById('chat').classList.add('on');document.body.classList.add('chat');if(chatHook)chatHook();
  const f=document.getElementById('ch-frame');
- if(!chatLoad())return;chatSize();const lg=chatDoc()&&chatDoc().getElementById('log');if(lg)lg.scrollTop=lg.scrollHeight;chatFocus()}
+ if(!chatLoad())return;chatSize();const d=chatDoc();if(d)d.querySelectorAll('#log,.log').forEach(l=>{if(!l.hidden)l.scrollTop=l.scrollHeight});chatFocus();
+ let tb='';try{tb=chatWin().chatTab()}catch(e){}if(tb.startsWith('dm:'))dmSeen(tb.slice(3))}
 function chatLoad(){const f=document.getElementById('ch-frame');if(location.protocol==='file:'){chatBroken();return false} // a double-clicked page cannot load the chat's settings
  if(!f.getAttribute('src')){f.addEventListener('load',chatLoaded);chatWaitStart();f.src=CHAT_URL+'?name='+encodeURIComponent(CHATNAME);return false}return true} // the chat is loaded (hidden) as soon as you join, so new messages show in the game
 function closeChat(){if(!CHATOPEN)return;CHATOPEN=false;document.getElementById('chat').classList.remove('on');document.body.classList.remove('chat');
@@ -201,10 +207,18 @@ function feedAdd(name,text,sys,tag){const fd=document.getElementById('feed'),l=d
  if(tag){const i=document.createElement('i');i.textContent=tag+' ';l.appendChild(i)}
  if(name){const b=document.createElement('b');b.textContent=name+': ';b.style.color=nameCol(name);l.appendChild(b)}l.appendChild(document.createTextNode(text));fd.appendChild(l);
  while(fd.children.length>FEEDN)fd.firstChild.remove();setTimeout(()=>l.classList.add('go'),(FEEDT-1)*1000);setTimeout(()=>l.remove(),FEEDT*1000)}
-window.skateChatMsg=m=>{if(!m)return;if(m.down||m.ready||'online' in m){chatStatus(m);return}if(m.old||typeof m.text!=='string')return;feedAdd(String(m.name||'?'),m.text)}; // called by the chat page for every message (old = from before you joined)
+window.skateChatMsg=m=>{if(!m)return;if(m.down||m.ready||'online' in m||'tab' in m){chatStatus(m);return}if(m.old||typeof m.text!=='string')return;feedAdd(String(m.name||'?'),m.text)}; // called by the chat page for every message (old = from before you joined)
 const chatWin=()=>{try{return document.getElementById('ch-frame').contentWindow}catch(e){return null}};
 // local and direct messages go through the game's database (see chat channels in start()); the game keeps them here (LMSG) only while you play and hands them to the chat page
-var LMSG=[],CUSERS=[],LASTDM='',chatSendHook=null;
+var LMSG=[],CUSERS=[],chatSendHook=null;
+// unread direct messages: DMNEW = names of players whose new message you have not seen (newest last). The phone shows a mail icon while there are any (top right of
+// its screen, closed or opened); looking at that player's tab in the open chat removes him; clicking the icon opens the chat at the newest one.
+const dmKeyG=n=>String(n).trim().replace(/\s+/g,'_').toLowerCase();
+function mailShow(){const m=document.getElementById('phmail');if(m)m.style.display=DMNEW.length?'block':'none';if(phoneDraw)phoneDraw(true)}
+function dmSeen(name){const k=dmKeyG(name),n=DMNEW.length;DMNEW=DMNEW.filter(x=>dmKeyG(x)!==k);if(DMNEW.length!==n)mailShow()}
+function dmNew(name){const w=chatWin();let tb='';try{tb=w.chatTab()}catch(e){}if(CHATOPEN&&tb.startsWith('dm:')&&dmKeyG(tb.slice(3))===dmKeyG(name))return; // you are looking at that conversation
+ DMNEW=DMNEW.filter(x=>dmKeyG(x)!==dmKeyG(name));DMNEW.push(name);mailShow()}
+function dmOpen(){if(!DMNEW.length||!CHATREADY||CHATDOWN)return;const name=DMNEW[DMNEW.length-1];fastClose();openChat();const w=chatWin();try{w.chatOpenDm(name)}catch(e){}} // the mail icon
 window.skateChatSend=o=>chatSendHook?chatSendHook(o):'Not connected.'; // the chat page sends local / direct messages through this
 function chatPushLocal(m){LMSG.push(m);if(LMSG.length>300)LMSG.shift();const w=chatWin();if(CHATOK&&w&&w.chatLocal)w.chatLocal(m);
  if(m.sys)return;if(m.k==='dm'){if(m.me)feedAdd('\u2192 '+m.to,m.text,false,'[dm]');else feedAdd(m.from,m.text,false,'[dm]')}else feedAdd(m.from,m.text,false,'[local]')}
@@ -214,7 +228,7 @@ function fastOpen(){if(!CHATREADY||CHATOPEN||FASTOPEN)return;
  if(CHATDOWN)return; // unavailable: nothing opens
  if(!chatLoad())return;const w=chatWin(),d=chatDoc(),g=d&&d.getElementById('gate');
  if(!(w&&w.chatSend)&&g&&!g.hidden){openChat();return} // the chat's rules are not accepted yet: the full chat shows them
- FASTOPEN=true;if(chatHook)chatHook();const tb=(w&&w.chatTab)?w.chatTab():'global';document.getElementById('fast-who').textContent=(tb==='loc'?'[local] ':tb==='dm'?'[dm] ':'')+CHATNAME+': ';const i=document.getElementById('fast-in');i.value='';document.body.classList.add('fast');i.focus()}
+ FASTOPEN=true;if(chatHook)chatHook();const tb=(w&&w.chatTab)?w.chatTab():'global';document.getElementById('fast-who').textContent=(tb==='loc'?'[local] ':tb.startsWith('dm:')?'[@'+tb.slice(3)+'] ':'')+CHATNAME+': ';const i=document.getElementById('fast-in');i.value='';document.body.classList.add('fast');i.focus()}
 function fastClose(){if(!FASTOPEN)return;FASTOPEN=false;document.body.classList.remove('fast');const i=document.getElementById('fast-in');i.value='';i.blur();window.focus()}
 {const i=document.getElementById('fast-in');
  i.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();fastClose()}else if(e.key==='Enter'){e.preventDefault();const tx=i.value.trim();fastClose();if(!tx)return;
@@ -223,7 +237,7 @@ function fastClose(){if(!FASTOPEN)return;FASTOPEN=false;document.body.classList.
   if(dm)return Promise.resolve(window.skateChatSend({k:'dm',to:dm[1],text:dm[2]})).then(show);
   if(/^@\S+$/.test(tx))return;
   if(tb==='loc')return Promise.resolve(window.skateChatSend({k:'loc',text:tx})).then(show);
-  if(tb==='dm'){if(LASTDM)Promise.resolve(window.skateChatSend({k:'dm',to:LASTDM,text:tx})).then(show);return}
+  if(tb.startsWith('dm:'))return Promise.resolve(window.skateChatSend({k:'dm',to:tb.slice(3),text:tx})).then(show);
   w.chatSend(tx).then(show,()=>{})}});
  i.addEventListener('blur',()=>setTimeout(fastClose,0))} // clicking somewhere else closes the line
 
@@ -1660,11 +1674,11 @@ function chatUsersOut(){const list=Object.keys(CHON).map(u=>({n:String(CHON[u].n
 const chatMsgOk=m=>m&&typeof m.t==='string'&&typeof m.n==='string'&&typeof m.ts==='number'&&m.ts>chJoinT-3000; // only messages from after you joined
 function chatNetStart(){chJoinT=srvNow();
  NET.be.onlineSub(v=>{CHON=v||{};chatUsersOut()});
- NET.be.dmSub(m=>{if(!chatMsgOk(m)||m.u===NET.be.uid)return;LASTDM=m.n;chatPushLocal({k:'dm',from:m.n,to:NET.name,text:m.t.slice(0,500),ts:m.ts})});
+ NET.be.dmSub(m=>{if(!chatMsgOk(m)||m.u===NET.be.uid)return;chatPushLocal({k:'dm',from:m.n,to:NET.name,text:m.t.slice(0,500),ts:m.ts});dmNew(m.n)});
  chatSendHook=async o=>{if(!NET.on)return 'Not connected.';const text=String(o.text||'').trim().slice(0,500);if(!text)return '';const msg={u:NET.be.uid,n:NET.name,t:text,ts:Math.round(srvNow())};
   if(o.k==='loc'){try{await NET.be.lsend(NET.loc,msg)}catch(e){return CHRULES}chatPushLocal({k:'loc',from:NET.name,text,ts:msg.ts,me:true});return ''}
   if(o.k==='dm'){const k=chatKey(o.to||''),u=Object.keys(CHON).find(u=>chatKey(CHON[u].n)===k);if(!u)return String(o.to)+' is not online.';if(u===NET.be.uid)return 'That is you.';
-   try{await NET.be.dmSend(u,msg)}catch(e){return CHRULES}LASTDM=CHON[u].n;chatPushLocal({k:'dm',from:NET.name,to:CHON[u].n,text,ts:msg.ts,me:true});return ''}
+   try{await NET.be.dmSend(u,msg)}catch(e){return CHRULES}chatPushLocal({k:'dm',from:NET.name,to:CHON[u].n,text,ts:msg.ts,me:true});return ''}
   return ''}}
 function chatNetLoc(loc){NET.be.presence(NET.name,loc).catch(()=>{});if(lcUnsub)lcUnsub(); // the online list says where you are; the local tab follows your location
  lcUnsub=NET.be.lsub(loc,(k,m)=>{if(lcSeen.has(k)||!chatMsgOk(m)||m.u===NET.be.uid)return;lcSeen.add(k);chatPushLocal({k:'loc',from:m.n,text:m.t.slice(0,500),ts:m.ts})});
@@ -1896,18 +1910,19 @@ const PERF=/[?&]perf=1/.test(location.search),PF={n:0,u:0,d:0,w:0,t:performance.
  phoneDraw=force=>{const c=document.getElementById('phscr');if(!c||!c.width)return;
   const h=Math.floor(dayH),mi=Math.floor((dayH-h)*60),hm=String(h).padStart(2,'0')+String(mi).padStart(2,'0'),blink=Math.floor(Date.now()/500)%2,cal=calOf(dayN),yr=new Date(istMs()).getUTCFullYear();
   const days=[];if(PHOPEN)for(let i=0;i<7;i++){const d=calOf(dayN+i);days.push([WDN[d.wd],d.wx])}
-  const k=hm+blink+'|'+(PHOPEN?cal.name+cal.wd+yr+days.join():'')+'|'+c.width+'|'+fontOk;if(!force&&k===key)return;key=k;
+  const k=hm+blink+'|'+(PHOPEN?cal.name+cal.wd+yr+days.join():'')+'|'+c.width+'|'+fontOk+'|'+DMNEW.length;if(!force&&k===key)return;key=k;
   const g=c.getContext('2d'),W=c.width,H=c.height,P=SC;g.clearRect(0,0,W,H);g.textBaseline='top'; // P: device pixels per phone pixel
   const clock=(x,y,sc)=>{g.fillStyle=TXT;let cx=x;for(let n=0;n<4;n++){const d=DIG[+hm[n]];for(let i=0;i<15;i++)if(d[i]==='1')g.fillRect(cx+(i%3)*sc,y+((i/3)|0)*sc,sc,sc);cx+=4*sc;if(n===1){if(blink)g.fillRect(cx,y+sc,sc,sc),g.fillRect(cx,y+3*sc,sc,sc);cx+=2*sc}}}; // HH:MM, the colon blinks
   const tw=(t,f)=>{g.font=8*f+'px PixelFont,PixelFontSymbols,monospace';return Math.ceil(g.measureText(t).width)};
   const txt=(t,f,x,y,col)=>{g.font=8*f+'px PixelFont,PixelFontSymbols,monospace';g.fillStyle=col;g.fillText(t,Math.round(x),Math.round(y))};
   const crisp=()=>{const im=g.getImageData(0,0,W,H),d=im.data;for(let i=3;i<d.length;i+=4)d[i]=d[i]>=110?255:0;g.putImageData(im,0,0)};
-  if(!PHOPEN){const sc=Math.max(1,Math.min(P,Math.floor(Math.min((W-2)/17,(H-2)/5))));clock(Math.floor((W-17*sc)/2),Math.min(H-5*sc-1,Math.floor((H-5*sc)/2)+P),sc);return} // closed: only the clock (one phone pixel below the middle)
+  const mail=(s,y)=>{if(!DMNEW.length)return;g.fillStyle=HI;const x0=W-(MAILW+1)*s;for(let r=0;r<MAILH;r++)for(let q=0;q<MAILW;q++)if(MAIL[r][q]==='Y')g.fillRect(x0+q*s,y+r*s,s,s)}; // an envelope at the top right: closed at the phone's pixel size, opened at the clock's (half) size on the clock's row
+  if(!PHOPEN){const sc=Math.max(1,Math.min(P,Math.floor(Math.min((W-2)/17,(H-2)/5))));clock(Math.floor((W-17*sc)/2),Math.min(H-5*sc-1,Math.floor((H-5*sc)/2)+P),sc);mail(P,P);return} // closed: only the clock (one phone pixel below the middle)
   const sc=Math.max(1,Math.min(Math.ceil(P/2),Math.floor((W-2)/17))),mon=cal.name.toUpperCase(),l2=WDN[cal.wd]+' '+yr; // opened: the clock at half the phone's pixel size, so the lines get room between them
   const rowW=f=>tw('WED',f)+3*f+7*f+3*f+tw('SNOW',f),fixed=f=>6*sc+3*f+9*8*f; // clock, the line under the date, and 9 text lines (month, weekday + year, 7 days) without gaps
   let f=1;while(Math.max(tw(mon,f+1),tw(l2,f+1),rowW(f+1))<=W-2&&fixed(f+1)+10*(f+1)<=H-1)f++; // as big as fits with at least one font pixel between lines
   const gap=Math.max(f,Math.min(3*f,Math.floor((H-1-fixed(f))/10))),lh=8*f+gap,rh=lh;let y=Math.max(0,Math.floor((H-fixed(f)-10*gap)/2));y+=Math.max(0,Math.min(P,H-1-(y+fixed(f)+9*gap))); // a few pixels between the lines (up to 3 font pixels), also under the clock; then all of it one phone pixel lower (less if the last row would not fit)
-  clock(Math.floor((W-17*sc)/2),y,sc);y+=5*sc+gap;txt(mon,f,(W-tw(mon,f))/2,y,TXT);y+=lh;txt(l2,f,(W-tw(l2,f))/2,y,DIM);y+=lh;
+  clock(Math.floor((W-17*sc)/2),y,sc);mail(sc,y);y+=5*sc+gap;txt(mon,f,(W-tw(mon,f))/2,y,TXT);y+=lh;txt(l2,f,(W-tw(l2,f))/2,y,DIM);y+=lh;
   g.fillStyle=DIM;g.fillRect(f*2,y-Math.ceil(gap/2),W-f*4,Math.max(1,f>>1));y+=3*f;
   const x0=Math.floor((W-rowW(f))/2),xi=x0+tw('WED',f)+3*f,xw=xi+10*f;
   days.forEach(([d,wx],i)=>{const yy=y+i*rh;txt(d,f,x0,yy,i?TXT:HI);txt(WXW[wx]||'',f,xw,yy,i?TXT:HI)});crisp(); // today in yellow

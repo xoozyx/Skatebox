@@ -33,6 +33,9 @@
   .tab:hover { color: var(--fg); }
   .tab.on { color: var(--accent); }
   .tab .n { color: var(--err); }
+  #tabs { flex-wrap: wrap; min-width: 0; }
+  .tab .x { color: var(--dim); padding-left: 3px; }
+  .tab .x:hover { color: var(--err); }
   #esc { opacity: .6; margin-right: 1em; }
   #users { flex: none; align-self: flex-start; width: 9.5em; max-height: calc(100% - 16px); overflow-y: auto; margin: 8px 10px 0 0; padding: 4px 8px; border: 1px solid #1c231e; font-size: .8em; line-height: 1.45; }
   #users .h { color: var(--dim); }
@@ -80,8 +83,8 @@
 </style>
 </head>
 <body>
-<div id="bar"><span id="title">chat — last 100 messages</span><span id="tabs" hidden><button class="tab on" data-t="global" type="button">global</button><button class="tab" data-t="loc" type="button">local</button><button class="tab" data-t="dm" type="button">direct</button></span><span><span id="esc" hidden>esc: close</span><span id="status">connecting…</span></span></div>
-<div id="main"><div id="logs"><div id="log" aria-live="polite"></div><div id="log-loc" class="log" hidden></div><div id="log-dm" class="log" hidden></div></div><div id="users" hidden></div></div>
+<div id="bar"><span id="title">chat — last 100 messages</span><span id="tabs" hidden></span><span><span id="esc" hidden>esc: close</span><span id="status">connecting…</span></span></div>
+<div id="main"><div id="logs"><div id="log" aria-live="polite"></div><div id="log-loc" class="log" hidden></div></div><div id="users" hidden></div></div>
 <div id="row"><span id="prompt"></span><input id="in" maxlength="500" autocomplete="off" autocapitalize="off" spellcheck="false" autofocus></div>
 
 <div id="gate" hidden role="dialog" aria-modal="true" aria-labelledby="gate-title">
@@ -150,28 +153,58 @@ if (GAME_NAME) setNick(GAME_NAME);
 /* inside the game (online): tabs global / local / direct, who is online, @name for direct messages.
    Local and direct messages are not stored here: the game sends and receives them (skateChatSend, chatLocal) and keeps them only while you play. */
 const GAME = !!GAME_NAME && (() => { try { return typeof window.parent.skateChatSend === "function"; } catch (e) { return false; } })();
-const LOGS = { global: logEl, loc: document.getElementById("log-loc"), dm: document.getElementById("log-dm") };
-const TABN = { global: "global", loc: "local", dm: "direct" };
-const unread = { global: 0, loc: 0, dm: 0 };
-let tab = "global", lastDm = "";
-const usersEl = document.getElementById("users");
+const LOGS = { global: logEl, loc: document.getElementById("log-loc") };  // + "dm:<name>" logs, one per player you write with
+const logsEl = document.getElementById("logs");
+const unread = { global: 0, loc: 0 };
+const dmNames = {};      // "dm:<key>" -> the name as shown
+let dmOrder = [];        // direct message tabs in the order they were opened
+let tab = "global";
+const usersEl = document.getElementById("users"), tabsEl = document.getElementById("tabs");
+const dmKey = n => String(n).trim().replace(/\s+/g, "_").toLowerCase();
+function tabLabel(k) { return k === "global" ? "global" : k === "loc" ? "local" : "@" + dmNames[k]; }
 function drawTabs() {
-  document.querySelectorAll(".tab").forEach(b => {
-    const k = b.dataset.t, n = unread[k];
+  if (!GAME) return;
+  tabsEl.textContent = "";
+  for (const k of ["global", "loc", ...dmOrder]) {
+    const b = document.createElement("button");
+    b.type = "button";
     b.className = "tab" + (k === tab ? " on" : "");
-    b.textContent = TABN[k];
-    if (n) { const s = document.createElement("span"); s.className = "n"; s.textContent = " " + n; b.appendChild(s); }
-  });
+    b.textContent = tabLabel(k);
+    if (unread[k]) { const s = document.createElement("span"); s.className = "n"; s.textContent = " " + unread[k]; b.appendChild(s); }
+    if (k.startsWith("dm:")) {  // x closes the tab (it comes back with the next message)
+      const x = document.createElement("span"); x.className = "x"; x.textContent = "×"; x.title = "close";
+      x.addEventListener("click", e => { e.stopPropagation(); dmOrder = dmOrder.filter(d => d !== k); if (tab === k) setTab("global"); else drawTabs(); });
+      b.appendChild(x);
+    }
+    b.addEventListener("mousedown", e => e.preventDefault());
+    b.addEventListener("click", () => setTab(k));
+    tabsEl.appendChild(b);
+  }
 }
+/* the tab of a direct conversation (made when needed) */
+function dmTab(name) {
+  const shown = String(name).trim().replace(/\s+/g, "_"), k = "dm:" + dmKey(shown);
+  if (!LOGS[k]) {
+    const d = document.createElement("div"); d.className = "log"; d.hidden = true;
+    logsEl.appendChild(d); LOGS[k] = d; unread[k] = 0;
+  }
+  dmNames[k] = shown;
+  if (!dmOrder.includes(k)) dmOrder.push(k);
+  return k;
+}
+/* what the game needs to know: "global", "loc" or "dm:<name>" */
+const tabId = () => tab.startsWith("dm:") ? "dm:" + dmNames[tab] : tab;
 function setTab(k) {
   tab = k; curLog = LOGS[k]; unread[k] = 0;
   for (const x in LOGS) LOGS[x].hidden = x !== k;
   drawTabs();
   curLog.scrollTop = curLog.scrollHeight;
   inEl.focus();
+  toGame({ tab: tabId() });  // the game takes the mail icon off when you look at a conversation
 }
-window.chatTab = () => tab;
-function bump(k) { if (k !== tab) { unread[k]++; drawTabs(); } }
+window.chatTab = tabId;
+window.chatOpenDm = name => setTab(dmTab(name));
+function bump(k) { if (k !== tab) { unread[k] = (unread[k] || 0) + 1; drawTabs(); } }
 function msgLine(ts, who, whoColor, text) {
   const d = document.createElement("div");
   d.className = "line";
@@ -183,13 +216,18 @@ function msgLine(ts, who, whoColor, text) {
 }
 /* a local or direct message from the game: {k:'loc'|'dm', from, to, text, ts, me, sys} */
 function chatLocal(m, quiet) {
-  if (!m || !LOGS[m.k]) return;
-  if (m.sys) { sys(m.text, "sys", LOGS[m.k]); return; }
-  const from = String(m.from || "?").replace(/\s+/g, "_"), to = String(m.to || "").replace(/\s+/g, "_");
-  let who = from;
-  if (m.k === "dm") { who = m.me ? "you → " + to : from + " → you"; lastDm = m.me ? to : from; }
-  addLine(msgLine(m.ts, who, colorFor(from), m.text), LOGS[m.k]);
-  if (!quiet && !m.me) bump(m.k);
+  if (!m) return;
+  if (m.k === "loc") {
+    if (m.sys) { sys(m.text, "sys", LOGS.loc); return; }
+    const from = String(m.from || "?").replace(/\s+/g, "_");
+    addLine(msgLine(m.ts, from, colorFor(from), m.text), LOGS.loc);
+    if (!quiet && !m.me) bump("loc");
+  } else if (m.k === "dm") {
+    const from = String(m.from || "?").replace(/\s+/g, "_"), to = String(m.to || "?").replace(/\s+/g, "_");
+    const k = dmTab(m.me ? to : from);
+    addLine(msgLine(m.ts, m.me ? "you" : from, colorFor(from), m.text), LOGS[k]);
+    if (!quiet && !m.me) bump(k); else drawTabs();
+  }
 }
 window.chatLocal = m => chatLocal(m);
 window.chatLocalAll = list => { for (const m of list || []) chatLocal(m, true); };
@@ -214,14 +252,11 @@ window.chatUsers = list => {
 };
 if (GAME) {
   document.getElementById("title").hidden = true;
-  document.getElementById("tabs").hidden = false;
+  tabsEl.hidden = false;
   document.getElementById("esc").hidden = false;
   usersEl.hidden = false;
   window.chatUsers([]);
-  document.querySelectorAll(".tab").forEach(b => {
-    b.addEventListener("mousedown", e => e.preventDefault());
-    b.addEventListener("click", () => setTab(b.dataset.t));
-  });
+  drawTabs();
 }
 
 /* first-visit screen: rules + nickname (change the "v1" key to show it to everyone again) */
@@ -463,17 +498,17 @@ toGame({ ready: true });  // the game's quick chat can post now
 function toParent(o) {
   let r;
   try { r = window.parent.skateChatSend(o); } catch (e) { r = "Not connected."; }
-  Promise.resolve(r).then(err => { if (err) sys(err, "err"); });
+  Promise.resolve(r).then(err => {
+    if (err) return sys(err, "err");
+    if (o.k === "dm") setTab(dmTab(o.to));  // @name: the conversation opens
+  });
 }
 function gameSend(line) {
   const m = /^@(\S+)\s+([\s\S]+)$/.exec(line);
-  if (m) { if (tab !== "dm") setTab("dm"); return toParent({ k: "dm", to: m[1], text: m[2] }); }
+  if (m) return toParent({ k: "dm", to: m[1], text: m[2] });
   if (/^@\S+$/.test(line)) return sys("write a message after the name: @name message", "err");
   if (tab === "loc") return toParent({ k: "loc", text: line });
-  if (tab === "dm") {
-    if (lastDm) return toParent({ k: "dm", to: lastDm, text: line });
-    return sys("click a name in the list, or write @name message", "err");
-  }
+  if (tab.startsWith("dm:")) return toParent({ k: "dm", to: dmNames[tab], text: line });
   send(line);
 }
 
