@@ -62,22 +62,21 @@ body.tmw .tbtn.sk,body.tmr .tbtn.wk,body:not(.tmh) #tb-drop,body:not(.tmh) #tb-i
 #join #jn-name,#join #jn-url{font-size:max(16px,1em)!important} /* iOS zooms the whole page into inputs smaller than 16px: these stay big enough, so the page itself never zooms */
 #join #jn-url{font-size:max(16px,calc(var(--f,4px)*var(--fs,2)))!important}
 #touch{will-change:transform;transform:translateZ(0)}
-#feed{position:absolute;left:0;bottom:0;max-width:72%;padding:0 0 .4em .6em;box-sizing:border-box;display:flex;flex-direction:column;align-items:flex-start;pointer-events:none;z-index:1;line-height:1.25;gap:2px;font-size:calc(var(--f,4px)*var(--fb,3));text-shadow:var(--ss,1px) var(--ss,1px) 0 #071821} /* the last 5 chat messages over the game, each for 15 s */
+#feed{position:absolute;left:0;bottom:0;max-width:72%;padding:0 0 .4em .6em;box-sizing:border-box;display:flex;flex-direction:column;align-items:flex-start;pointer-events:none;z-index:1;line-height:1.3;gap:2px;font-family:"Cascadia Mono","SF Mono",Menlo,Consolas,"DejaVu Sans Mono",monospace;font-size:var(--chf,15px);text-shadow:1px 1px 0 #071821} /* the last 5 chat messages over the game, each for 15 s, in the chat's font */
 body.fast #feed{bottom:1.9em}
-.fl{background:rgba(7,24,33,.6);padding:.05em .35em;color:#e0f8cf;white-space:pre-wrap;word-break:break-word;transition:opacity 1s}.fl.go{opacity:0}.fl b{font-weight:bold}.fl.sys{color:#e07a6b}
-#fast{display:none;position:absolute;left:0;right:0;bottom:0;z-index:1;align-items:center;padding:.3em .6em;background:rgba(7,24,33,.85);border-top:2px solid #3b6b4c;line-height:1.2;font-size:calc(var(--f,4px)*var(--fb,3));text-shadow:var(--ss,1px) var(--ss,1px) 0 #071821} /* Enter: the quick chat line */
+.fl{background:rgba(7,24,33,.6);padding:.05em .35em;color:#e0f8cf;white-space:pre-wrap;word-break:break-word;transition:opacity 1s}.fl.go{opacity:0}.fl b{font-weight:bold}.fl.sys{color:#e07a6b}.fl i{font-style:normal;color:#7aaa8a}
+#fast{display:none;position:absolute;left:0;right:0;bottom:0;z-index:1;align-items:center;padding:.3em .6em;background:rgba(7,24,33,.85);border-top:2px solid #3b6b4c;line-height:1.3;font-family:"Cascadia Mono","SF Mono",Menlo,Consolas,"DejaVu Sans Mono",monospace;font-size:var(--chf,15px);text-shadow:1px 1px 0 #071821} /* Enter: the quick chat line */
 body.fast #fast{display:flex}
 #fast-who{white-space:pre;font-weight:bold}
 #fast-in{flex:1;min-width:0;background:transparent;border:0;outline:0;color:#e0f8cf;font:inherit;caret-color:#e8b300;padding:0}
 #chat{display:none;position:absolute;inset:0;z-index:5;background:#071820;flex-direction:column;line-height:1.2} /* the chat (../Chat/index.html in an iframe) over the whole game window: chat button / ESC / CLOSE */
 #chat.on{display:flex}
-#ch-top{display:flex;align-items:center;justify-content:space-between;gap:1em;padding:.3em .6em;font-weight:bold;color:#e8b300;font-size:calc(var(--f,4px)*var(--fs,2));text-shadow:var(--ss,1px) var(--ss,1px) 0 #2a5a40;border-bottom:2px solid #1d3326;letter-spacing:.1em}
 #ch-frame{flex:1;min-height:0;width:100%;border:0;display:block;background:#071820}
 body.chat #touch{display:none!important} /* no joystick / buttons over the chat */
 #rr{position:fixed;left:0;top:0;width:100%;height:100%} /* everything of the game; turned a quarter on a touch screen held upright (see fit) */
 </style></head><body>
 <div id="rr"><div id="ui"><canvas id="fr"></canvas><div id="wrap"><canvas id="c"></canvas><div id="names"></div><div id="pop"></div><div id="hint"></div><div id="fade"></div><div id="shop"><div class="sh-title">SKATE SHOP</div><div class="sh-body"><div id="sh-list"></div><canvas id="pv" width="40" height="36"></canvas></div><div class="sh-foot">&uarr;&darr; choose &middot; &larr;&rarr; change &middot; ENTER / ESC to close</div></div>
-<div id="join"><img id="jn-logo" alt="SKATEBOX"><div>YOUR NAME</div><input id="jn-name" maxlength="12" autocomplete="off" spellcheck="false"><div id="jn-urlrow" style="display:none;text-align:center"><div>DATABASE URL</div><input id="jn-url" autocomplete="off" spellcheck="false" placeholder="https://your-project-default-rtdb...."></div><div><button id="jn-on" disabled>PLAY ONLINE</button><button id="jn-off" disabled>SOLO MODE</button></div><div id="jn-status"></div><div id="jn-msg"></div></div><div id="feed"></div><div id="fast"><span id="fast-who"></span><input id="fast-in" maxlength="500" autocomplete="off" autocapitalize="off" spellcheck="false"></div><div id="chat"><div id="ch-top"><span>CHAT</span><span style="opacity:.6">ESC TO CLOSE</span></div><iframe id="ch-frame" title="Chat"></iframe></div></div>
+<div id="join"><img id="jn-logo" alt="SKATEBOX"><div>YOUR NAME</div><input id="jn-name" maxlength="12" autocomplete="off" spellcheck="false"><div id="jn-urlrow" style="display:none;text-align:center"><div>DATABASE URL</div><input id="jn-url" autocomplete="off" spellcheck="false" placeholder="https://your-project-default-rtdb...."></div><div><button id="jn-on" disabled>PLAY ONLINE</button><button id="jn-off" disabled>SOLO MODE</button></div><div id="jn-status"></div><div id="jn-msg"></div></div><div id="feed"></div><div id="fast"><span id="fast-who"></span><input id="fast-in" maxlength="500" autocomplete="off" autocapitalize="off" spellcheck="false"></div><div id="chat"><iframe id="ch-frame" title="Chat"></iframe></div></div>
 <button id="btn-opt" class="gb" tabindex="-1" title="Options (coming soon)"><img alt="Options"></button><button id="btn-chat" class="gb off" tabindex="-1" title="Chat (choose online or solo mode first)"><img alt="Chat"></button><button id="btn-phone" class="gb" tabindex="-1" title="Phone (M)"><img alt="Phone"><canvas id="phscr"></canvas></button>
 <div id="hud"><span>SCORE <b id="sc">0</b></span><span>COMBO <b id="cb">x1</b></span><span>BEST AIR <b id="ba">0</b></span><span>MODE <b id="md">RIDE</b></span><span>STANCE <b id="st">REGULAR</b></span><span>PLAYERS <b id="pl">1</b></span><span>CLOCK <b id="cs">DEVICE</b></span><span>DATE <b id="mo">WINTEMBER</b></span><span>TIME <b id="tm">MON 12:00</b></span></div>
 </div>
@@ -151,6 +150,7 @@ function fit(){
   ui.style.setProperty('--f',8/dpr+'px');ui.style.setProperty('--fb',fb);ui.style.setProperty('--fs',fs);ui.style.setProperty('--fq',fq);for(const[n,v]of[['sb',fb],['ss',fs],['sq',fq],['sn',fn]])ui.style.setProperty('--'+n,v/dpr+'px'); // --s?: one font pixel in css px (the text shadow is one font pixel down and right)
   E('names').style.fontSize=8*fn/dpr+'px'}
  {const lg=E('jn-logo'),li=guiImgs.logo;if(li){lg.style.width=li.naturalWidth*s+'px';lg.style.height=li.naturalHeight*s+'px'}} // the logo at the game's pixel size
+ ui.style.setProperty('--chf',Math.max(13,Math.min(20,Math.round(s*3.6)))+'px'); // chat text size in the game window
  if(CHATOPEN)chatSize();const m=Math.max(1,Math.round(s*1.5)),pv=E('pv');pv.style.width=40*m+'px';pv.style.height=36*m+'px'}
 guiLoad('frame','GUI/Game_window_frame.png',()=>fit());
 guiLoad('opt','GUI/Options_button.png',i=>{document.querySelector('#btn-opt img').src=guiImgs.opt.src});
@@ -167,14 +167,15 @@ var CHATOPEN=false,chatHook=null,CHATREADY=false,CHATNAME=''; // CHATREADY: you 
 // not found (404), opened by double-click, a Firebase error in the chat page, no answer within CHATWAIT s, or offline for CHATOFF s. A broken chat is reloaded every CHATRETRY s; it comes back by itself.
 const CHATWAIT=20,CHATOFF=10,CHATRETRY=60;
 var CHATDOWN=false,CHATOK=false,chatWaitT=0,chatOffT=0,chatRetryT=0; // CHATOK: the chat page is connected and can post (it said ready)
-function chatBtn(){const b=document.getElementById('btn-chat'),off=!CHATREADY||CHATDOWN;b.classList.toggle('off',off);b.title=!CHATREADY?'Chat (choose online or solo mode first)':CHATDOWN?'Chat unavailable':'Chat'}
+function chatBtn(){const b=document.getElementById('btn-chat'),off=!CHATREADY||CHATDOWN;b.classList.toggle('off',off);b.title=!CHATREADY?(NETMODE==='solo'?'Chat (online only)':'Chat (choose online or solo mode first)'):CHATDOWN?'Chat unavailable':'Chat'}
+var NETMODE=''; // 'online' or 'solo' after the start screen
 function chatSetDown(on){if(CHATDOWN===on)return;CHATDOWN=on;chatBtn();if(on){closeChat();fastClose()}}
 function chatBroken(){CHATOK=false;clearTimeout(chatWaitT);chatSetDown(true);if(location.protocol==='file:')return;clearTimeout(chatRetryT);chatRetryT=setTimeout(chatRetry,CHATRETRY*1000)} // try again later
 function chatRetry(){const f=document.getElementById('ch-frame');chatWaitStart();f.src=CHAT_URL+'?name='+encodeURIComponent(CHATNAME)+'&r='+Date.now()}
 function chatWaitStart(){clearTimeout(chatWaitT);chatWaitT=setTimeout(()=>{if(CHATOK)return;const d=chatDoc(),g=d&&d.getElementById('gate');if(g&&!g.hidden)return;chatBroken()},CHATWAIT*1000)} // waiting for the rules to be accepted is not an error
 function chatStatus(m){ // messages from the chat page about itself
  if(m.down)chatBroken();
- if(m.ready){CHATOK=true;clearTimeout(chatWaitT);clearTimeout(chatRetryT);chatSetDown(false)}
+ if(m.ready){CHATOK=true;clearTimeout(chatWaitT);clearTimeout(chatRetryT);chatSetDown(false);const w=chatWin();try{w.chatLocalAll(LMSG);w.chatUsers(CUSERS)}catch(e){}} // a (re)loaded chat page gets what it missed
  if(m.online===false&&CHATOK){clearTimeout(chatOffT);chatOffT=setTimeout(()=>chatSetDown(true),CHATOFF*1000)}
  if(m.online===true){clearTimeout(chatOffT);if(CHATOK)chatSetDown(false)}}
 function chatDoc(){try{return document.getElementById('ch-frame').contentDocument}catch(e){return null}} // null when the chat is on another website (then it is shown as it is)
@@ -182,7 +183,7 @@ function chatSize(){const d=chatDoc();if(d&&d.body)d.body.style.fontSize=Math.ma
 function chatFocus(){const f=document.getElementById('ch-frame');try{f.contentWindow.focus()}catch(e){}const d=chatDoc();if(!d)return;const g=d.getElementById('gate'),gn=d.getElementById('gate-nick'),i=d.getElementById(g&&!g.hidden?(gn&&gn.offsetParent?'gate-nick':'gate-ok'):'in');if(i)i.focus()}
 function chatLoaded(){const d=chatDoc();if(!d)return;
  if(!d.getElementById('log')){chatBroken();return} // a 404 page (the Chat folder is missing)
- const st=d.createElement('style');st.textContent=':root{--bg:#071820;--fg:#e0f8cf;--dim:#7aaa8a;--accent:#e8b300;--err:#e07a6b}#bar,#row{border-color:#1d3326!important}#gate-nick{background:#0b1410!important;border-color:#3b6b4c!important}#log{scrollbar-width:thin;scrollbar-color:#3b6b4c transparent}'+(TOUCH?'#in,#gate-nick{font-size:max(16px,1em)!important}':''); // the game's colours; on touch screens inputs stay 16 px so iPhones do not zoom in
+ const st=d.createElement('style');st.textContent=':root{--bg:#071820;--fg:#e0f8cf;--dim:#7aaa8a;--accent:#e8b300;--err:#e07a6b}#bar,#row{border-color:#1d3326!important}#gate-nick{background:#0b1410!important;border-color:#3b6b4c!important}#users{border-color:#1d3326!important}'+(TOUCH?'#in,#gate-nick{font-size:max(16px,1em)!important}':''); // the game's colours; on touch screens inputs stay 16 px so iPhones do not zoom in
  d.head.appendChild(st);chatSize();
  d.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();closeChat()}});if(CHATOPEN){const lg=d.getElementById('log');if(lg)lg.scrollTop=lg.scrollHeight;chatFocus()}}
 function openChat(){if(CHATOPEN||!CHATREADY||CHATDOWN)return;CHATOPEN=true;document.getElementById('chat').classList.add('on');document.body.classList.add('chat');if(chatHook)chatHook();
@@ -196,22 +197,34 @@ document.getElementById('btn-chat').addEventListener('click',()=>CHATOPEN?closeC
 // ---- chat in the game window: the last FEEDN messages at the bottom left, each for FEEDT seconds; Enter opens a line to write one (Enter sends, Esc cancels) ----
 const FEEDN=5,FEEDT=15;
 function nameCol(n){let h=0;for(const c of n)h=(h*31+c.charCodeAt(0))%360;return 'hsl('+h+' 55% 65%)'} // the same colour as in the chat
-function feedAdd(name,text,sys){const fd=document.getElementById('feed'),l=document.createElement('div');l.className='fl'+(sys?' sys':'');
+function feedAdd(name,text,sys,tag){const fd=document.getElementById('feed'),l=document.createElement('div');l.className='fl'+(sys?' sys':'');
+ if(tag){const i=document.createElement('i');i.textContent=tag+' ';l.appendChild(i)}
  if(name){const b=document.createElement('b');b.textContent=name+': ';b.style.color=nameCol(name);l.appendChild(b)}l.appendChild(document.createTextNode(text));fd.appendChild(l);
  while(fd.children.length>FEEDN)fd.firstChild.remove();setTimeout(()=>l.classList.add('go'),(FEEDT-1)*1000);setTimeout(()=>l.remove(),FEEDT*1000)}
 window.skateChatMsg=m=>{if(!m)return;if(m.down||m.ready||'online' in m){chatStatus(m);return}if(m.old||typeof m.text!=='string')return;feedAdd(String(m.name||'?'),m.text)}; // called by the chat page for every message (old = from before you joined)
 const chatWin=()=>{try{return document.getElementById('ch-frame').contentWindow}catch(e){return null}};
+// local and direct messages go through the game's database (see chat channels in start()); the game keeps them here (LMSG) only while you play and hands them to the chat page
+var LMSG=[],CUSERS=[],LASTDM='',chatSendHook=null;
+window.skateChatSend=o=>chatSendHook?chatSendHook(o):'Not connected.'; // the chat page sends local / direct messages through this
+function chatPushLocal(m){LMSG.push(m);if(LMSG.length>300)LMSG.shift();const w=chatWin();if(CHATOK&&w&&w.chatLocal)w.chatLocal(m);
+ if(m.sys)return;if(m.k==='dm'){if(m.me)feedAdd('\u2192 '+m.to,m.text,false,'[dm]');else feedAdd(m.from,m.text,false,'[dm]')}else feedAdd(m.from,m.text,false,'[local]')}
+function chatPushUsers(list){CUSERS=list;const w=chatWin();if(CHATOK&&w&&w.chatUsers)w.chatUsers(list)}
 var FASTOPEN=false;
 function fastOpen(){if(!CHATREADY||CHATOPEN||FASTOPEN)return;
  if(CHATDOWN)return; // unavailable: nothing opens
  if(!chatLoad())return;const w=chatWin(),d=chatDoc(),g=d&&d.getElementById('gate');
  if(!(w&&w.chatSend)&&g&&!g.hidden){openChat();return} // the chat's rules are not accepted yet: the full chat shows them
- FASTOPEN=true;if(chatHook)chatHook();document.getElementById('fast-who').textContent=CHATNAME+': ';const i=document.getElementById('fast-in');i.value='';document.body.classList.add('fast');i.focus()}
+ FASTOPEN=true;if(chatHook)chatHook();const tb=(w&&w.chatTab)?w.chatTab():'global';document.getElementById('fast-who').textContent=(tb==='loc'?'[local] ':tb==='dm'?'[dm] ':'')+CHATNAME+': ';const i=document.getElementById('fast-in');i.value='';document.body.classList.add('fast');i.focus()}
 function fastClose(){if(!FASTOPEN)return;FASTOPEN=false;document.body.classList.remove('fast');const i=document.getElementById('fast-in');i.value='';i.blur();window.focus()}
 {const i=document.getElementById('fast-in');
  i.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();fastClose()}else if(e.key==='Enter'){e.preventDefault();const tx=i.value.trim();fastClose();if(!tx)return;
   const w=chatWin();if(!(w&&w.chatSend)||CHATDOWN)return; /* not connected: the message is dropped quietly */
-  w.chatSend(tx).then(err=>{if(err&&!/^send failed/i.test(err))feedAdd('',err,true)},()=>{}) /* only 'you are blocked' is shown */}});
+  const dm=/^@(\S+)\s+([\s\S]+)$/.exec(tx),tb=w.chatTab?w.chatTab():'global',show=err=>{if(err&&!/^send failed/i.test(err))feedAdd('',err,true)}; /* only real problems (blocked, not online) are shown */
+  if(dm)return Promise.resolve(window.skateChatSend({k:'dm',to:dm[1],text:dm[2]})).then(show);
+  if(/^@\S+$/.test(tx))return;
+  if(tb==='loc')return Promise.resolve(window.skateChatSend({k:'loc',text:tx})).then(show);
+  if(tb==='dm'){if(LASTDM)Promise.resolve(window.skateChatSend({k:'dm',to:LASTDM,text:tx})).then(show);return}
+  w.chatSend(tx).then(show,()=>{})}});
  i.addEventListener('blur',()=>setTimeout(fastClose,0))} // clicking somewhere else closes the line
 
 addEventListener('resize',fit);addEventListener('orientationchange',()=>setTimeout(fit,200));addEventListener('focusout',e=>{if(e.target&&e.target.tagName==='INPUT')setTimeout(()=>{scrollTo(0,0);fit()},120)});document.addEventListener('fullscreenchange',()=>setTimeout(fit,150));fit();if(document.fonts)document.fonts.ready.then(()=>fit());
@@ -1526,7 +1539,14 @@ async function makeFirebaseBackend(cfg){
   kdisarm(loc,id){db.ref('kickers/'+loc+'/'+id).onDisconnect().cancel()},
   klisten(loc,cb){const r=db.ref('kickers/'+loc),f=r.on('value',s=>cb(s.val()||{}));return()=>r.off('value',f)},
   wput(path,v){db.ref('world/'+path).set(v).catch(worldOff)},       // the shared world: cars, NPCs, shop lights
-  wsub(path,cb){const r=db.ref('world/'+path),a=r.on('child_added',s=>cb(s.key,s.val()),worldOff),c=r.on('child_changed',s=>cb(s.key,s.val()),worldOff);return()=>{r.off('child_added',a);r.off('child_changed',c)}}}}
+  wsub(path,cb){const r=db.ref('world/'+path),a=r.on('child_added',s=>cb(s.key,s.val()),worldOff),c=r.on('child_changed',s=>cb(s.key,s.val()),worldOff);return()=>{r.off('child_added',a);r.off('child_changed',c)}},
+  // chat channels (see chat channels in start()): online/<uid> = who plays where; lchat/<loc> = location chat (each message removed after 15 s); dm/<uid> = your inbox (removed as soon as you read it, unread ones after 30 s)
+  presence(n,l){const r=db.ref('online/'+uid);r.onDisconnect().remove();return r.set({n,l})},
+  onlineSub(cb){db.ref('online').on('value',s=>cb(s.val()||{}),()=>cb({}))},
+  dmSub(cb){db.ref('dm/'+uid).on('child_added',s=>{const v=s.val();s.ref.remove().catch(()=>{});cb(v)},()=>{})},
+  async dmSend(to,m){const r=db.ref('dm/'+to).push();await r.set(m);setTimeout(()=>r.remove().catch(()=>{}),30000)},
+  async lsend(loc,m){const r=db.ref('lchat/'+loc).push();await r.set(m);r.onDisconnect().remove();setTimeout(()=>r.remove().catch(()=>{}),15000)},
+  lsub(loc,cb){const r=db.ref('lchat/'+loc),f=r.on('child_added',s=>cb(s.key,s.val()),()=>{});return()=>r.off('child_added',f)}}}
 function makeLocalBackend(){ // a fake database shared by tabs of one browser, for trying multiplayer without Firebase
  const uid='L'+Math.random().toString(36).slice(2,8),ch=new BroadcastChannel('skate-local'),db={},kdb={},slots={},subs={},ksubs={};let mine=null,slot=-1;
  const wdb={},wmine={},wsubs=[],wset=(p,v)=>{wdb[p]=v;const i=p.lastIndexOf('/'),dir=p.slice(0,i),key=p.slice(i+1);for(const s of wsubs.slice())if(s.dir===dir)s.cb(key,v)};
@@ -1537,11 +1557,21 @@ function makeLocalBackend(){ // a fake database shared by tabs of one browser, f
   else if(m.t==='slot')slots[m.n]=m.uid;else if(m.t==='w')wset(m.p,m.v);else if(m.t==='unslot')delete slots[m.n];
   else if(m.t==='hello'){if(mine)ch.postMessage({t:'set',loc:mine.loc,uid,v:mine.v});if(slot>=0)ch.postMessage({t:'slot',n:slot,uid});
    for(const loc in kdb)for(const id in kdb[loc])ch.postMessage({t:'kset',loc,id,v:kdb[loc][id]});for(const p in wmine)ch.postMessage({t:'w',p,v:wmine[p]})}};
+ const on={},onsubs=[],dmsubs=[],lsubs={},onEmit=()=>onsubs.forEach(f=>f(JSON.parse(JSON.stringify(on)))); // chat channels, same as the Firebase backend
+ ch.addEventListener('message',e=>{const m=e.data;
+  if(m.t==='on'){if(m.v)on[m.uid]=m.v;else delete on[m.uid];onEmit()}else if(m.t==='dm'){if(m.to===uid)dmsubs.forEach(f=>f(m.m))}else if(m.t==='lc'){(lsubs[m.loc]||[]).forEach(f=>f(m.k,m.m))}
+  else if(m.t==='hello'&&on[uid])ch.postMessage({t:'on',uid,v:on[uid]})});
  ch.postMessage({t:'hello'});
  return{uid,
   async names(){await new Promise(r=>setTimeout(r,300));const out=[];for(const loc in db)for(const u in db[loc])if(db[loc][u]&&typeof db[loc][u].n==='string')out.push({uid:u,n:db[loc][u].n});return out}, // (waits for the other tabs to answer hello)
   async claimSlot(max){await new Promise(r=>setTimeout(r,150));for(let n=0;n<max;n++)if(!slots[n]){slots[n]=uid;slot=n;ch.postMessage({t:'slot',n,uid});return n}return -1},
-  release(){if(slot>=0){delete slots[slot];ch.postMessage({t:'unslot',n:slot});slot=-1}},
+  release(){if(slot>=0){delete slots[slot];ch.postMessage({t:'unslot',n:slot});slot=-1}if(on[uid]){delete on[uid];ch.postMessage({t:'on',uid,v:null})}},
+  presence(n,l){on[uid]={n,l};ch.postMessage({t:'on',uid,v:on[uid]});onEmit();return Promise.resolve()},
+  onlineSub(cb){onsubs.push(cb);cb(JSON.parse(JSON.stringify(on)))},
+  dmSub(cb){dmsubs.push(cb)},
+  async dmSend(to,m){ch.postMessage({t:'dm',to,m})},
+  async lsend(loc,m){ch.postMessage({t:'lc',loc,k:'l'+Date.now()+Math.random(),m})},
+  lsub(loc,cb){(lsubs[loc]=lsubs[loc]||[]).push(cb);return()=>{lsubs[loc]=lsubs[loc].filter(x=>x!==cb)}},
   set(loc,v){mine={loc,v:Object.assign({},v)};put(loc,uid,mine.v);ch.postMessage({t:'set',loc,uid,v:mine.v})},
   upd(loc,d){if(!mine)return;mine.v.d=d;put(loc,uid,mine.v);ch.postMessage({t:'set',loc,uid,v:mine.v})},
   del(loc){if(mine&&mine.loc===loc)mine=null;drop(loc,uid);ch.postMessage({t:'del',loc,uid})},
@@ -1621,10 +1651,28 @@ function netKSnap(snap){const me=NET.be.uid,now=performance.now();
   k.tx=v.x;k.ty=v.y;k.dir=v.d<0?-1:1}}
 const netStamp=()=>','+Math.round(performance.now()); // send time, so others can place the pose on their own timeline
 function netPush(){if(NET.on&&NET.loc){NET.last=netEncode();NET.be.set(NET.loc,{n:NET.name,o:outfitStr(),d:NET.last+netStamp(),s:NET.slot})}}
+// ---- chat channels online: the online list (online/<uid>: name, location), location chat (lchat/<loc>) and direct messages (dm/<uid>). Nothing is kept in the database,
+// and only players online get them; the game keeps them in memory (LMSG) while you play, so they are gone when you come back. Needs the database rules of other/database.rules.json. ----
+const chatKey=n=>String(n).trim().replace(/\s+/g,'_').toLowerCase(); // how @name is matched (spaces are _ in the chat)
+const CHRULES='Local and direct messages need the new database rules (see MULTIPLAYER_SETUP.md).';
+let CHON={},chJoinT=0,lcUnsub=null;const lcSeen=new Set();
+function chatUsersOut(){const list=Object.keys(CHON).map(u=>({n:String(CHON[u].n||'?').slice(0,12),l:(LOCS[CHON[u].l]||{}).name||'',me:u===NET.be.uid})).sort((a,b)=>(b.me-a.me)||a.n.localeCompare(b.n));chatPushUsers(list)}
+const chatMsgOk=m=>m&&typeof m.t==='string'&&typeof m.n==='string'&&typeof m.ts==='number'&&m.ts>chJoinT-3000; // only messages from after you joined
+function chatNetStart(){chJoinT=srvNow();
+ NET.be.onlineSub(v=>{CHON=v||{};chatUsersOut()});
+ NET.be.dmSub(m=>{if(!chatMsgOk(m)||m.u===NET.be.uid)return;LASTDM=m.n;chatPushLocal({k:'dm',from:m.n,to:NET.name,text:m.t.slice(0,500),ts:m.ts})});
+ chatSendHook=async o=>{if(!NET.on)return 'Not connected.';const text=String(o.text||'').trim().slice(0,500);if(!text)return '';const msg={u:NET.be.uid,n:NET.name,t:text,ts:Math.round(srvNow())};
+  if(o.k==='loc'){try{await NET.be.lsend(NET.loc,msg)}catch(e){return CHRULES}chatPushLocal({k:'loc',from:NET.name,text,ts:msg.ts,me:true});return ''}
+  if(o.k==='dm'){const k=chatKey(o.to||''),u=Object.keys(CHON).find(u=>chatKey(CHON[u].n)===k);if(!u)return String(o.to)+' is not online.';if(u===NET.be.uid)return 'That is you.';
+   try{await NET.be.dmSend(u,msg)}catch(e){return CHRULES}LASTDM=CHON[u].n;chatPushLocal({k:'dm',from:NET.name,to:CHON[u].n,text,ts:msg.ts,me:true});return ''}
+  return ''}}
+function chatNetLoc(loc){NET.be.presence(NET.name,loc).catch(()=>{});if(lcUnsub)lcUnsub(); // the online list says where you are; the local tab follows your location
+ lcUnsub=NET.be.lsub(loc,(k,m)=>{if(lcSeen.has(k)||!chatMsgOk(m)||m.u===NET.be.uid)return;lcSeen.add(k);chatPushLocal({k:'loc',from:m.n,text:m.t.slice(0,500),ts:m.ts})});
+ chatPushLocal({k:'loc',sys:true,text:'you are in '+String((LOCS[loc]||{}).name||loc).toLowerCase()})}
 function netEnter(loc){ // join the room of a location
  if(!NET.on)return;if(NET.unsub)NET.unsub();if(NET.kunsub)NET.kunsub();if(NET.loc)NET.be.del(NET.loc);
  for(const id of Object.keys(NET.others))netRemove(id);
- NET.loc=loc;netPush();NET.unsub=NET.be.listen(loc,netSnap);NET.kunsub=NET.be.klisten(loc,netKSnap);
+ NET.loc=loc;netPush();NET.unsub=NET.be.listen(loc,netSnap);NET.kunsub=NET.be.klisten(loc,netKSnap);chatNetLoc(loc);
  NET.enterT=performance.now();const W=WN.cars;if(W.sub)W.sub();Object.assign(W,{buf:[],last:'',beat:0,acc:0,hitDone:{},follow:false});W.sub=NET.be.wsub('cars/'+loc,carsMsg);for(const n of NPC)n.nb=[];
  if(WN.bsub)WN.bsub();BALLS.length=0;WN.bq=[];WN.bseen=new Map();WN.bsub=NET.be.wsub('balls/'+loc,ballsMsg)}
 const NETDT=.1; // seconds between updates you send while moving (10 a second; see MULTIPLAYER_SETUP.md about the free plan)
@@ -1723,8 +1771,8 @@ const nameKey=n=>String(n).trim().toLowerCase();
 async function nameTaken(be,nm){const k=nameKey(nm);return (await be.names(Object.keys(LOCS))).some(p=>p.uid!==be.uid&&nameKey(p.n)===k)} // your own entry (same browser, after a reload) does not count
 const TAKEN='That name is already taken.';
 function joinLock(on){joinBusy=on;$('jn-name').disabled=on;joinBtns()}
-function enterGame(nm){NET.name=nm;try{localStorage.setItem('skateName',nm)}catch(e){}
- $('join').classList.remove('on');trans=false;CHATNAME=nm;CHATREADY=true;chatBtn();chatLoad()}
+function enterGame(nm,online){NET.name=nm;try{localStorage.setItem('skateName',nm)}catch(e){}
+ $('join').classList.remove('on');trans=false;CHATNAME=nm;NETMODE=online?'online':'solo';CHATREADY=!!online;chatBtn();if(online)chatLoad()} // solo mode: no chat at all (grey button, no messages)
 async function netJoin(){
  const nm=joinName();if(!nm||joinBusy)return;joinLock(true);
  $('jn-msg').textContent='Connecting...';
@@ -1733,8 +1781,8 @@ async function netJoin(){
   if(await withTimeout(nameTaken(be,nm),8000))throw new Error('TAKEN');
   const s=await withTimeout(be.claimSlot(CAP),8000);if(s<0)throw new Error('FULL');
   NET.be=be;NET.slot=s;try{if(cfg.databaseURL&&!LOCALMODE)localStorage.setItem('skateDbUrl',cfg.databaseURL)}catch(e){}
-  NET.on=true;NET.loc=null;WN.nsub=NET.be.wsub('npcs',npcRecv);WN.lsub=NET.be.wsub('lights',lightRecv);NET.name=nm;netEnter(locId);
-  enterGame(nm);popup('ONLINE','#e8b300')}
+  NET.on=true;NET.loc=null;WN.nsub=NET.be.wsub('npcs',npcRecv);WN.lsub=NET.be.wsub('lights',lightRecv);NET.name=nm;chatNetStart();netEnter(locId);
+  enterGame(nm,true);popup('ONLINE','#e8b300')}
  catch(e){console.error(e);NET.on=false;const m=String(e&&e.message?e.message:e),off=' You can still play in solo mode.';
   if(m!=='TAKEN'&&m!=='FULL')BEP=null; // try a new connection next time
   $('jn-msg').textContent=m==='TAKEN'?TAKEN
@@ -1748,7 +1796,7 @@ async function soloJoin(){
  const nm=joinName();if(!nm||joinBusy)return;joinLock(true);$('jn-msg').textContent='Checking name...';let taken=false;
  try{const be=await withTimeout(getBackend(),8000);taken=await withTimeout(nameTaken(be,nm),6000)}catch(e){BEP=null} // cannot check (offline, online not set up): solo mode starts anyway
  joinLock(false);if(taken){$('jn-msg').textContent=TAKEN;return}
- enterGame(nm);popup('SOLO MODE','#e8b300')}
+ enterGame(nm,false);popup('SOLO MODE','#e8b300')}
 $('jn-on').onclick=netJoin;$('jn-name').onkeydown=e=>{if(e.key==='Enter')netJoin()};
 $('jn-name').addEventListener('input',()=>{joinBtns();if($('jn-msg').textContent===TAKEN)$('jn-msg').textContent=''});
 $('jn-off').onclick=soloJoin;
