@@ -51,6 +51,7 @@ body.touch #touch{display:block}
 #touch>*{position:absolute;pointer-events:auto;touch-action:none}
 #joy{border-radius:50%;background:rgba(29,51,38,.38);border:3px solid rgba(122,170,138,.55);box-sizing:border-box}
 #joyk{position:absolute;left:50%;top:50%;width:42%;height:42%;margin:-21% 0 0 -21%;border-radius:50%;background:rgba(224,248,207,.45);border:3px solid rgba(224,248,207,.7);box-sizing:border-box;pointer-events:none}
+.tbtn img{display:block;margin:auto;image-rendering:pixelated;image-rendering:crisp-edges;pointer-events:none}
 .tbtn{white-space:pre-line;border-radius:50%;background:rgba(29,51,38,.6);border:3px solid rgba(122,170,138,.75);color:#e0f8cf;font:bold 12px PixelFont,PixelFontSymbols,monospace;padding:0;box-sizing:border-box;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1}
 .tbtn.on{background:rgba(232,179,0,.6);border-color:#e8b300;color:#071820}
 .tbtn.sm{background:rgba(29,51,38,.5)}
@@ -58,11 +59,18 @@ body.tmw .tbtn.sk,body.tmr .tbtn.wk,body:not(.tmh) #tb-drop,body:not(.tmh) #tb-i
 #join #jn-name,#join #jn-url{font-size:max(16px,1em)!important} /* iOS zooms the whole page into inputs smaller than 16px: these stay big enough, so the page itself never zooms */
 #join #jn-url{font-size:max(16px,calc(var(--f,4px)*var(--fs,2)))!important}
 #touch{will-change:transform;transform:translateZ(0)}
+#chat{display:none;position:absolute;inset:0;z-index:5;background:#071820;flex-direction:column;line-height:1.2} /* the chat (../Chat/index.html in an iframe) over the whole game window: chat button / ESC / CLOSE */
+#chat.on{display:flex}
+#ch-top{display:flex;align-items:center;justify-content:space-between;gap:1em;padding:.3em .6em;font-weight:bold;color:#e8b300;font-size:calc(var(--f,4px)*var(--fs,2));text-shadow:var(--ss,1px) var(--ss,1px) 0 #2a5a40;border-bottom:2px solid #1d3326;letter-spacing:.1em}
+#ch-x{font:inherit;font-weight:bold;letter-spacing:0;background:#1d3326;color:#e0f8cf;border:2px solid #3b6b4c;padding:.15em .6em;cursor:pointer;text-shadow:inherit}#ch-x:hover{border-color:#e8b300}
+#ch-frame{flex:1;min-height:0;width:100%;border:0;display:block;background:#071820}
+#ch-msg{display:none;flex:1;align-items:center;justify-content:center;text-align:center;padding:4%;color:#e0f8cf;font-weight:bold;font-size:calc(var(--f,4px)*var(--fs,2))}#chat.err #ch-msg{display:flex}#chat.err #ch-frame{display:none}
+body.chat #touch{display:none!important} /* no joystick / buttons over the chat */
 #rr{position:fixed;left:0;top:0;width:100%;height:100%} /* everything of the game; turned a quarter on a touch screen held upright (see fit) */
 </style></head><body>
 <div id="rr"><div id="ui"><canvas id="fr"></canvas><div id="wrap"><canvas id="c"></canvas><div id="names"></div><div id="pop"></div><div id="hint"></div><div id="fade"></div><div id="shop"><div class="sh-title">SKATE SHOP</div><div class="sh-body"><div id="sh-list"></div><canvas id="pv" width="40" height="36"></canvas></div><div class="sh-foot">&uarr;&darr; choose &middot; &larr;&rarr; change &middot; ENTER / ESC to close</div></div>
-<div id="join"><div class="sh-title">PLAY ONLINE?</div><div>YOUR NAME</div><input id="jn-name" maxlength="12" autocomplete="off" spellcheck="false"><div id="jn-urlrow" style="display:none;text-align:center"><div>DATABASE URL</div><input id="jn-url" autocomplete="off" spellcheck="false" placeholder="https://your-project-default-rtdb...."></div><div><button id="jn-on">PLAY ONLINE</button><button id="jn-off">PLAY OFFLINE</button></div><div id="jn-status"></div><div id="jn-msg"></div></div></div>
-<button id="btn-opt" class="gb" tabindex="-1" title="Options (coming soon)"><img alt="Options"></button><button id="btn-chat" class="gb" tabindex="-1" title="Chat (coming soon)"><img alt="Chat"></button><button id="btn-phone" class="gb" tabindex="-1" title="Phone (M)"><img alt="Phone"><canvas id="phscr"></canvas></button>
+<div id="join"><div class="sh-title">PLAY ONLINE?</div><div>YOUR NAME</div><input id="jn-name" maxlength="12" autocomplete="off" spellcheck="false"><div id="jn-urlrow" style="display:none;text-align:center"><div>DATABASE URL</div><input id="jn-url" autocomplete="off" spellcheck="false" placeholder="https://your-project-default-rtdb...."></div><div><button id="jn-on">PLAY ONLINE</button><button id="jn-off">PLAY OFFLINE</button></div><div id="jn-status"></div><div id="jn-msg"></div></div><div id="chat"><div id="ch-top"><span>CHAT</span><button id="ch-x" type="button" tabindex="-1">CLOSE</button></div><div id="ch-msg"></div><iframe id="ch-frame" title="Chat"></iframe></div></div>
+<button id="btn-opt" class="gb" tabindex="-1" title="Options (coming soon)"><img alt="Options"></button><button id="btn-chat" class="gb" tabindex="-1" title="Chat"><img alt="Chat"></button><button id="btn-phone" class="gb" tabindex="-1" title="Phone (M)"><img alt="Phone"><canvas id="phscr"></canvas></button>
 <div id="hud"><span>SCORE <b id="sc">0</b></span><span>COMBO <b id="cb">x1</b></span><span>BEST AIR <b id="ba">0</b></span><span>MODE <b id="md">RIDE</b></span><span>STANCE <b id="st">REGULAR</b></span><span>PLAYERS <b id="pl">1</b></span><span>CLOCK <b id="cs">DEVICE</b></span><span>DATE <b id="mo">WINTEMBER</b></span><span>TIME <b id="tm">MON 12:00</b></span></div>
 </div>
 <div id="help">Arrows: hold to push off, tap a side arrow to steer, hold the opposite arrow to brake &middot; S: ollie &middot; A: kickflip (A+&uarr; heelflip, A+&darr; pop shove-it) &middot; D: grab (tap it on the ground or in the air, hold to keep it) &middot; W: 50-50 grind (W+&uarr; nosegrind, W+&darr; 5-0), press near a ledge &middot; E: pick up an item from the floor (umbrella in the skate shop), G: drop it &middot; E on foot on snow with empty hands: make a snowball, E again throws it the way you last moved, M: open / close the phone, G drops it (it shatters); it melts in your hands where there is no snow or while the snow melts &middot; Q: ride / walk (in the air on the board it cancels the trick and you land on foot; on foot: arrows move, S jumps and Q in the air is a CAVEMAN: you draw a skateboard and land on it rolling, E picks up / puts down a kicker; you hold it on the side you're facing) &middot; E next to the shopkeeper (in the skate shop): the shop menu (E, Enter or Esc closes it) &middot; R: reset<br>Ride left into a kicker and press S or A just before the lip for extra pop. Rails grind like ledges. Near a quarter pipe's lip, W is a rock to fakie (W+Left nose stall, W+Right tail stall, W+Up axle stall, W+Down FS axle stall); hold W to hold a stall, S pops you out. Hit a quarter pipe fast enough and you launch off its lip. Spins need S: press S together with Up (frontside) or Down (backside) to spin 180, keep holding the arrow to go on to 360, 540, 720 and 900. Land flips and spins cleanly or you bail! An odd spin (180, 540, 900) switches your stance: you ride with your back to the camera and tricks get SWITCH in front of their names.</div>
@@ -109,11 +117,11 @@ function layoutTouch(vw,vh,IN){ // joystick left, buttons right, all over the sc
  if(!TOUCH)return;const u=Math.max(40,Math.min(88,Math.min(vw,vh)*.135)),m=Math.max(10,u*.28),mL=m+IN.l,mR=m+IN.r,mB=m+IN.b,T=document.getElementById('touch'),px=n=>Math.round(n)+'px';
  const put=(el,l,t,b,r,w)=>{el.style.width=el.style.height=px(w);el.style.left=l;el.style.right=r;el.style.top=t;el.style.bottom=b};
  const joy=document.getElementById('joy');put(joy,px(mL),'auto',px(mB),'auto',u*2.6);
- const B=id=>document.getElementById('tb-'+id),pos=(id,cx,cy,sz)=>{const b=B(id),w=sz*u;b._sz=w;put(b,'auto','auto',px(mB+cy*u-w/2),px(mR+cx*u-w/2),w);btnFont(b,w)}; // cx, cy: centre, from the right / bottom edge (in u)
+ const B=id=>document.getElementById('tb-'+id),pos=(id,cx,cy,sz)=>{const b=B(id),w=sz*u;if(b._sz!==w){b._sz=w;b._k=null}put(b,'auto','auto',px(mB+cy*u-w/2),px(mR+cx*u-w/2),w);btnFont(b,w)}; // cx, cy: centre, from the right / bottom edge (in u)
  // skate mode: a diamond like the face buttons of a PlayStation pad (GRIND top, FLIP left, OLLIE bottom, GRAB right), WALK small above it
- const D=1.02,S=1.08,C=D+S/2+.05;pos('grind',C,C+D,S);pos('flip',C+D,C,S);pos('ollie',C,C-D,S);pos('grab',C-D,C,S);const WX=D+.22;pos('walk',C-WX,C+D+.32,.78);pos('item',C+WX,C+D+.32,.78); // WALK to the right of GRIND, above GRAB; on the other side the item button (only with something in your hands)
+ const D=1.02,S=1.08,C=D+S/2+.05;pos('grind',C,C+D,S);pos('flip',C+D,C,S);pos('ollie',C,C-D,S);pos('grab',C-D,C,S);const WX=D+.12,WS=1;pos('walk',C-WX,C+D+.42,WS);pos('item',C+WX,C+D+.42,WS); // WALK to the right of GRIND, above GRAB; on the other side the item button (only with something in your hands)
  // walk mode: big JUMP in the corner, big USE beside it, SKATE small above them, DROP small next to SKATE (only with something in your hands)
- pos('jump',.72,.95,1.4);pos('use',2.3,1.25,1.35);pos('skate',.95,2.5,.82);pos('drop',2.05,2.75,.82)}
+ pos('jump',.72,.95,1.4);pos('use',2.3,1.25,1.35);pos('skate',.9,2.55,1);pos('drop',2.15,2.85,.82)}
 let fitDone=false,ROT=false; // ROT: touch screen held upright, the whole game is turned a quarter so it plays like in landscape
 function fit(){
  if(fitDone&&document.activeElement&&document.activeElement.tagName==='INPUT')return; // typing (the on-screen keyboard shrinks the viewport): the picture stays as it is
@@ -134,14 +142,34 @@ function fit(){
  {const fs=Math.max(1,Math.round(Math.max(1,Math.round(k/2))*2/3)),fb=Math.max(fs,Math.floor(k/2)),fq=Math.max(fb,Math.round(k*.6)),fn=Math.max(1,Math.round(k*.4)); // PixelFont is 8 pixels per em: every text size is a whole number of device pixels per font pixel (--f = 8 device px)
   ui.style.setProperty('--f',8/dpr+'px');ui.style.setProperty('--fb',fb);ui.style.setProperty('--fs',fs);ui.style.setProperty('--fq',fq);for(const[n,v]of[['sb',fb],['ss',fs],['sq',fq],['sn',fn]])ui.style.setProperty('--'+n,v/dpr+'px'); // --s?: one font pixel in css px (the text shadow is one font pixel down and right)
   E('names').style.fontSize=8*fn/dpr+'px'}
- const m=Math.max(1,Math.round(s*1.5)),pv=E('pv');pv.style.width=40*m+'px';pv.style.height=36*m+'px'}
+ if(CHATOPEN)chatSize();const m=Math.max(1,Math.round(s*1.5)),pv=E('pv');pv.style.width=40*m+'px';pv.style.height=36*m+'px'}
 guiLoad('frame','GUI/Game_window_frame.png',()=>fit());
 guiLoad('opt','GUI/Options_button.png',i=>{document.querySelector('#btn-opt img').src=guiImgs.opt.src});
 guiLoad('chat','GUI/Chat_button.png',()=>{document.querySelector('#btn-chat img').src=guiImgs.chat.src});
 guiLoad('phc','GUI/Phone 01 Closed.png',()=>placePhone());guiLoad('pho','GUI/Phone 01 Opened.png');
 function togglePhone(){PHOPEN=!PHOPEN;placePhone()}
 document.getElementById('btn-phone').addEventListener('click',togglePhone); // click: open / close (the buttons drawn on it do nothing yet)
-for(const id of['btn-opt','btn-chat','btn-phone'])document.getElementById(id).addEventListener('mousedown',e=>e.preventDefault()); // buttons do nothing yet, and never steal the keyboard
+for(const id of['btn-opt','btn-chat','btn-phone'])document.getElementById(id).addEventListener('mousedown',e=>e.preventDefault()); // the buttons never steal the keyboard
+// ---- chat: the separate chat app (CHAT_URL, the Chat folder next to the Skate folder) shown in an iframe over the whole game window. Loaded on the first open and then kept, so it stays connected and keeps its messages. ----
+const CHAT_URL='../Chat/index.html'; // where the chat is, seen from this index.html
+var CHATOPEN=false,chatHook=null; // chatHook (set in start()): lets go of held keys when the chat opens (their key-up goes to the chat, not to the game)
+function chatMsg(t){const c=document.getElementById('chat');c.classList.toggle('err',!!t);document.getElementById('ch-msg').textContent=t||''}
+function chatDoc(){try{return document.getElementById('ch-frame').contentDocument}catch(e){return null}} // null when the chat is on another website (then it is shown as it is)
+function chatSize(){const d=chatDoc();if(d&&d.body)d.body.style.fontSize=Math.max(14,Math.min(20,Math.round(CS*3.6)))+'px'} // text grows a little with the game window
+function chatFocus(){const f=document.getElementById('ch-frame');try{f.contentWindow.focus()}catch(e){}const d=chatDoc();if(!d)return;const g=d.getElementById('gate'),i=d.getElementById(g&&!g.hidden?'gate-nick':'in');if(i)i.focus()}
+function chatLoaded(){const d=chatDoc();if(!d)return;
+ if(!d.getElementById('log')){chatMsg('CHAT NOT FOUND. PUT THE CHAT FILES IN THE CHAT FOLDER NEXT TO THE SKATE FOLDER');return} // a 404 page
+ const st=d.createElement('style');st.textContent=':root{--bg:#071820;--fg:#e0f8cf;--dim:#7aaa8a;--accent:#e8b300;--err:#e07a6b}#bar,#row{border-color:#1d3326!important}#gate-nick{background:#0b1410!important;border-color:#3b6b4c!important}#log{scrollbar-width:thin;scrollbar-color:#3b6b4c transparent}'+(TOUCH?'#in,#gate-nick{font-size:max(16px,1em)!important}':''); // the game's colours; on touch screens inputs stay 16 px so iPhones do not zoom in
+ d.head.appendChild(st);chatSize();
+ d.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();closeChat()}});if(CHATOPEN)chatFocus()}
+function openChat(){if(CHATOPEN)return;CHATOPEN=true;document.getElementById('chat').classList.add('on');document.body.classList.add('chat');if(chatHook)chatHook();
+ const f=document.getElementById('ch-frame');
+ if(location.protocol==='file:'){chatMsg('THE CHAT ONLY WORKS ON THE WEBSITE OR WITH PYTHON OTHER/SERVE.PY');return} // a double-clicked page cannot load the chat's settings
+ if(!f.getAttribute('src')){f.addEventListener('load',chatLoaded);f.src=CHAT_URL}else{chatSize();chatFocus()}}
+function closeChat(){if(!CHATOPEN)return;CHATOPEN=false;document.getElementById('chat').classList.remove('on');document.body.classList.remove('chat');
+ const a=chatDoc()&&chatDoc().activeElement;if(a&&a.blur)a.blur();if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();window.focus()} // the keyboard goes back to the game
+document.getElementById('btn-chat').addEventListener('click',()=>CHATOPEN?closeChat():openChat());
+document.getElementById('ch-x').addEventListener('click',closeChat);document.getElementById('ch-x').addEventListener('mousedown',e=>e.preventDefault());
 addEventListener('resize',fit);addEventListener('orientationchange',()=>setTimeout(fit,200));addEventListener('focusout',e=>{if(e.target&&e.target.tagName==='INPUT')setTimeout(()=>{scrollTo(0,0);fit()},120)});document.addEventListener('fullscreenchange',()=>setTimeout(fit,150));fit();if(document.fonts)document.fonts.ready.then(()=>fit());
 const canRead=i=>{try{const c=document.createElement('canvas');c.width=c.height=1;const g=c.getContext('2d');g.drawImage(i,0,0);g.getImageData(0,0,1,1);return true}catch(e){return false}};
 // ---- animated PNG (APNG): the browser would only draw the first frame to a canvas, so the file is cut into its frames here ----
@@ -1687,7 +1715,9 @@ const BIND={ollie:'KeyS',flip:'KeyA',grab:'KeyD',grind:'KeyW',reset:'KeyR',walk:
 const blocked=new Set(); // arrows still held when you arrive in a new location
 const keeperNear=()=>{if(locId!=='skateshop')return false;const k=NPC.find(n=>n.role==='keeper');return !!k&&k.loc==='skateshop'&&k.x!==undefined&&Math.hypot(P.x-k.x,(P.y-k.y)*1.4)<26}; // close enough to the shopkeeper to talk to him
 const keys={},MOVE={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down'};
+chatHook=()=>{for(const d of['left','right','up','down'])setDir(d,0);keys.ollie=keys.grab=keys.grind=0};
 addEventListener('keydown',e=>{
+ if(CHATOPEN){if(e.code==='Escape')closeChat();return} // the chat is open: the game ignores the keyboard
  if(e.target&&e.target.tagName==='INPUT')return; // typing your name
  if(shop.open){if(e.code===BIND.shop||e.code==='Escape'||e.code===BIND.use){if(!e.repeat)closeShop()}else if(MOVE[e.code])shopNav(MOVE[e.code]);e.preventDefault();return}
  if(MOVE[e.code]){if(!e.repeat)blocked.delete(MOVE[e.code]);if(!blocked.has(MOVE[e.code]))setDir(MOVE[e.code],1);e.preventDefault()}
@@ -1765,9 +1795,16 @@ const PERF=/[?&]perf=1/.test(location.search),PF={n:0,u:0,d:0,w:0,t:performance.
   days.forEach(([d,wx],i)=>{const yy=y+i*rh,Pc=PIC[wx]||PIC.none;for(let r=0;r<7;r++)for(let q=0;q<7;q++){const ch=Pc[r][q];if(ch!=='.'){g.fillStyle=PCOL[ch];g.fillRect(xi+q*f,yy+r*f,f,f)}}})};
  placePhone();setInterval(()=>phoneDraw(false),250)} // the game minute changes every 0.6 s of real time
 let tmK=''; // touch buttons follow the mode: walk (tmw) or ride (tmr), and DROP only with something in your hands (tmh)
-function touchMode(){if(!TOUCH)return;const lab=hasBall()?'THROW':itemStates()?(ISTATE?'CLOSE\nUMBRELLA':'OPEN\nUMBRELLA'):P.carry?'PUT':'USE',k=(P.walk?'w':'r')+(ITEM?'h':'')+lab;if(k===tmK)return;tmK=k;const c=document.body.classList;c.toggle('tmw',P.walk);c.toggle('tmr',!P.walk);c.toggle('tmh',!!ITEM);
- const b=document.getElementById('tb-use');if(b.textContent!==lab){b.textContent=lab;if(b._sz)btnFont(b,b._sz)}
- const bi=document.getElementById('tb-item'),li=hasBall()?'THROW':itemStates()?(ISTATE?'CLOSE':'OPEN'):'USE';if(bi.textContent!==li){bi.textContent=li;if(bi._sz)btnFont(bi,bi._sz)}} // skate mode: the small item button (E) says THROW / OPEN / CLOSE // USE says what E will do: THROW (snowball), OPEN / CLOSE UMBRELLA, PUT (a kicker)
+const ICONS={}; // button icons: an item's picture cut to its pixels (key: floor sprite, or a state's sprite)
+function itemIcon(){if(!ITEM)return null;const st=itemStates(),key=st?'item_Front_'+ITEM+'_'+((ISTATE+1)%st.length):'itemg_'+ITEM; // with states: the state a press gives (closed -> the open umbrella)
+ if(ICONS[key]!==undefined)return ICONS[key];const im=PL[key];if(!im){ICONS[key]=null;return null}const f=im.f[0],g=f.getContext('2d'),d=g.getImageData(0,0,f.width,f.height).data;let x0=f.width,y0=f.height,x1=-1,y1=-1;
+ for(let y=0;y<f.height;y++)for(let x=0;x<f.width;x++)if(d[(y*f.width+x)*4+3]>40){x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y)}
+ if(x1<0){ICONS[key]=null;return null}const w=x1-x0+1,h=y1-y0+1,c=mkc(w,h);c.getContext('2d').drawImage(f,x0,y0,w,h,0,0,w,h);return ICONS[key]={url:c.toDataURL(),w,h,key}}
+function setBtn(b,lab,ic){const k=ic?'i:'+ic.key:'t:'+lab;if(b._k===k)return;b._k=k; // a button shows an item icon (whole-pixel scaled, about 60% of the button) or a text label
+ if(ic){const dpr=Math.max(1,window.devicePixelRatio||1),sz=(b._sz||60)*dpr*.6,n=Math.max(1,Math.floor(sz/Math.max(ic.w,ic.h))),im=document.createElement('img');im.src=ic.url;im.style.width=ic.w*n/dpr+'px';im.style.height=ic.h*n/dpr+'px';b.textContent='';b.appendChild(im)}
+ else{b.textContent=lab;if(b._sz)btnFont(b,b._sz)}}
+function touchMode(){if(!TOUCH)return;const ic=(hasBall()||itemStates())?itemIcon():null,lab=P.carry&&!ic?'PUT':(ic?'':'USE'),k=(P.walk?'w':'r')+(ITEM?'h':'')+ITEM+ISTATE+lab+(!!P.carry)+(document.getElementById('tb-use')._sz|0);if(k===tmK)return;tmK=k;const c=document.body.classList;c.toggle('tmw',P.walk);c.toggle('tmr',!P.walk);c.toggle('tmh',!!ITEM);
+ setBtn(document.getElementById('tb-use'),lab,ic);setBtn(document.getElementById('tb-item'),'USE',ic)} // USE / the item button show the item in your hands (what E will do with it); PUT while carrying a kicker // skate mode: the small item button (E) says THROW / OPEN / CLOSE // USE says what E will do: THROW (snowball), OPEN / CLOSE UMBRELLA, PUT (a kicker)
 (function loop(t){touchMode();
  if(rafC<40){rafC++;if(rafC===5)rafT0=t;if(rafC===40&&!/[?&]nocap=1/.test(location.search))rafN=Math.max(1,Math.floor(1000/((t-rafT0)/35)/55))}
  else if(rafN>1&&(++rafK%rafN)){requestAnimationFrame(loop);return}
