@@ -1775,11 +1775,11 @@ function npcFollow(n,dt){const r=n.rec;npcApply(n,r);if(r.l!==locId)return;const
 function npcAdopt(n,r){npcApply(n,r);n.loc=r.l;n.x=r.x;n.y=r.y;n.view=r.view;n.face=r.face;n.nb=[];n.path=[];n.vx=n.vy=0;
  if(r.x===undefined){if(n.role!=='keeper')npcPlace(n,!!n.side);return}
  if(r.st==='walk'&&r.tx!==undefined&&npcWalkTo(n,r.tx,r.ty,r.act))return;npcIdle(n,.5,2)}
-// The name you type is needed for both modes (the buttons stay grey without it), and it may not be the name of a player who is online now (any location; case does not matter).
-// The check needs the database, so solo mode connects too; if that is not possible (no internet, online not set up) solo mode starts anyway.
+// PLAY ONLINE needs a name (grey without it) that is not the name of a player who is online now (any location; case does not matter).
+// SOLO MODE is never checked and never connects; with an empty name box you play as Player.
 let BEP=null,joinBusy=false; // BEP: the database connection (made once: the name check, then online play)
 const joinName=()=>($('jn-name').value||'').replace(/[^\w \-.]/g,'').trim().slice(0,12);
-function joinBtns(){const off=!joinName()||joinBusy;$('jn-on').disabled=off;$('jn-off').disabled=off}
+function joinBtns(){$('jn-on').disabled=!joinName()||joinBusy;$('jn-off').disabled=joinBusy} // online needs a name; solo mode always works (empty name = Player)
 const withTimeout=(p,ms,m)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error(m||'TIMEOUT')),ms))]);
 function netCfg(){if(!LOCALMODE&&(!window.SKATE_FIREBASE||!FBCFG.apiKey))throw new Error('NOCONFIG');
  const cfg=Object.assign({},FBCFG),url=(($('jn-url').value||'').trim()||FBCFG.databaseURL||'');
@@ -1790,7 +1790,7 @@ const nameKey=n=>String(n).trim().toLowerCase();
 async function nameTaken(be,nm){const k=nameKey(nm);return (await be.names(Object.keys(LOCS))).some(p=>p.uid!==be.uid&&nameKey(p.n)===k)} // your own entry (same browser, after a reload) does not count
 const TAKEN='That name is already taken.';
 function joinLock(on){joinBusy=on;$('jn-name').disabled=on;joinBtns()}
-function enterGame(nm,online){NET.name=nm;try{localStorage.setItem('skateName',nm)}catch(e){}
+function enterGame(nm,online,nosave){NET.name=nm;if(!nosave)try{localStorage.setItem('skateName',nm)}catch(e){}
  $('join').classList.remove('on');trans=false;{const a=document.activeElement;if(a&&a.blur)a.blur();if(!TOUCH)try{window.focus()}catch(e){}} // the keyboard goes to the game at once (no click needed)
  CHATNAME=nm;NETMODE=online?'online':'solo';CHATREADY=!!online;chatBtn();if(online)chatLoad()} // solo mode: no chat at all (grey button, no messages)
 async function netJoin(){
@@ -1812,11 +1812,8 @@ async function netJoin(){
    :/PERMISSION_DENIED|permission/i.test(m)?'The database rules need updating (see MULTIPLAYER_SETUP.md).'+off
    :'Could not connect: '+m+'.'+off}
  finally{joinLock(false)}}
-async function soloJoin(){
- const nm=joinName();if(!nm||joinBusy)return;joinLock(true);$('jn-msg').textContent='Checking name...';let taken=false;
- try{const be=await withTimeout(getBackend(),8000);taken=await withTimeout(nameTaken(be,nm),6000)}catch(e){BEP=null} // cannot check (offline, online not set up): solo mode starts anyway
- joinLock(false);if(taken){$('jn-msg').textContent=TAKEN;return}
- enterGame(nm,false);popup('SOLO MODE','#e8b300')}
+function soloJoin(){ // no name check and no database in solo mode; an empty name box plays as Player (and is not saved)
+ if(joinBusy)return;const typed=joinName();enterGame(typed||'Player',false,!typed);popup('SOLO MODE','#e8b300')}
 $('jn-on').onclick=netJoin;$('jn-name').onkeydown=e=>{if(e.key==='Enter')netJoin()};
 $('jn-name').addEventListener('input',()=>{joinBtns();if($('jn-msg').textContent===TAKEN)$('jn-msg').textContent=''});
 $('jn-off').onclick=soloJoin;
