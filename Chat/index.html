@@ -546,7 +546,7 @@ function command(line) {
     curLog.textContent = "";
     if (curLog === logEl) nodes.clear();
   } else if (cmd === "help") {
-    sys("/nick <name>  change your name\n/clear        clear your screen (others unaffected)\n/help         show this" + (GAME ? "\n@name text   direct message (or click a name)" : ""));
+    sys((GAME_NAME ? "" : "/nick <name>  change your name\n") + "/clear        clear your screen (others unaffected)\n/help         show this" + (GAME ? "\n@name text   direct message (or click a name)" : ""));
   } else {
     sys("unknown command: /" + cmd + " (try /help)", "err");
   }
