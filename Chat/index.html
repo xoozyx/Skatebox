@@ -86,6 +86,22 @@
     width: 100%; background: #111612; border: 1px solid #2a352c; border-radius: 3px;
     color: var(--fg); font: inherit; padding: 8px 10px; caret-color: var(--accent);
   }
+  /* the login screen (chat on its own page): logo and a name box like the game's start screen */
+  #gate-logo { display: block; margin: 0 auto 18px; width: min(320px, 80%); image-rendering: pixelated; }
+  #gate-logo[hidden] { display: none; }
+  #gate.login #gate-box { text-align: center; }
+  #gate.login ul, #gate.login .check { text-align: left; }
+  #gate.login #gate-nick {
+    display: block; width: 100%; max-width: 16em; margin: 0 auto; box-sizing: border-box;
+    background: #0b1410; color: #e8b300; border: 3px solid #3b6b4c; border-radius: 0;
+    font-weight: bold; font-size: max(16px, 1.15em); text-align: center; padding: .3em .5em; caret-color: #e8b300;
+  }
+  #gate.login #gate-nick::placeholder { color: #5d7f64; }
+  #gate.login #gate-nick:disabled { opacity: .6; }
+  #gate.login label[for=gate-nick] { display: none; }
+  #gate [hidden] { display: none !important; }
+  #gate.login .check { margin: 14px auto 6px; width: fit-content; }
+  #gate.login #gate-err { margin: 10px 0; }
   #gate-nick:focus-visible, #gate-go:focus-visible, #gate-ok:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   #gate .hint { color: var(--dim); margin: 4px 0 16px; font-size: 13px; }
   #gate .check { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 12px; cursor: pointer; }
@@ -104,20 +120,21 @@
 
 <div id="gate" hidden role="dialog" aria-modal="true" aria-labelledby="gate-title">
   <div id="gate-box">
+    <img id="gate-logo" src="../Skate/assets/GUI/Logo.png" alt="SKATEBOX" hidden onerror="this.remove()">
     <h1 id="gate-title">Before you enter</h1>
-    <ul>
+    <ul id="gate-rules">
       <li>This is a small private chat. Everyone who has the link can read and post, and only the latest 100 messages are kept.</li>
       <li>Do not post explicit, illegal, hateful or abusive content, or anyone's personal information.</li>
       <li>Do not share passwords or anything private. Nothing here is secret.</li>
       <li>The owner can delete any message, rename you, or block you from posting at any time.</li>
-      <li>Your nickname and messages are visible to everyone in the chat. Your browser remembers your nickname on this device.</li>
+      <li>Your nickname and messages are visible to everyone in the chat. Your browser remembers your name on this device. Nobody else online can use the same name at the same time.</li>
     </ul>
     <div id="gate-nickrow">
     <label for="gate-nick">Choose a nickname</label>
-    <input id="gate-nick" maxlength="20" autocomplete="off" autocapitalize="off" spellcheck="false">
-    <div class="hint">2–20 characters: letters, numbers, _ - .</div>
+    <input id="gate-nick" maxlength="12" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="YOUR NAME">
+    <div class="hint">2–12 characters: letters, numbers, space, _ - .</div>
     </div>
-    <label class="check"><input type="checkbox" id="gate-ok"> <span>I have read the rules and agree to follow them.</span></label>
+    <label class="check" id="gate-check"><input type="checkbox" id="gate-ok"> <span>I have read the rules and agree to follow them.</span></label>
     <div id="gate-err" class="err" role="alert"></div>
     <button id="gate-go" type="button">Enter chat</button>
   </div>
@@ -172,7 +189,7 @@ if (GAME_NAME) setNick(GAME_NAME);
    Local and direct messages are not stored here: the game sends and receives them (skateChatSend, chatLocal) and keeps them only while you play. */
 const GAME = !!GAME_NAME && (() => { try { return typeof window.parent.skateChatSend === "function"; } catch (e) { return false; } })();
 /* on its own page the chat also signs in to the game's Firebase (../Skate/firebase-config.js): the same online list (online/) and direct messages (dm/) as in the game */
-const LINK = { on: false, db: null, uid: null, online: {} };
+const LINK = { on: false, in: false, db: null, uid: null, online: {} };
 /* names: letters, numbers, space, _ - . (spaces become _), 2 to 12 characters: the same rule as the game's start screen */
 const cleanName = n => String(n || "").replace(/[^\w \-.]/g, "").trim().slice(0, 12).replace(/\s+/g, "_");
 const LOGS = { global: logEl, loc: document.getElementById("log-loc") };  // + "dm:<name>" logs, one per player you write with
@@ -287,7 +304,7 @@ const ACCEPT_KEY = "chat-accepted-v1";
 function hasAccepted() {
   try { return localStorage.getItem(ACCEPT_KEY) === "1"; } catch (e) { return false; }
 }
-if (!hasAccepted()) {
+if (GAME_NAME && !hasAccepted()) {  // in the game: the rules once (the name comes from the game); on its own page see login() below
   await new Promise(resolve => {
     const gate = document.getElementById("gate");
     const nameEl = document.getElementById("gate-nick");
@@ -386,7 +403,7 @@ try {
       snap.forEach(s => { next[s.key] = (s.val() || {}).name; });
       names = next;
       refreshNames();
-      chatOn = {}; snap.forEach(s => { const v = s.val() || {}; if (v.online === true && v.name && s.key !== uid) chatOn[dmKey(v.name)] = 1; });  // for the /nick check
+      chatOn = {}; snap.forEach(s => { const v = s.val() || {}; if (v.online === true && v.name && s.key !== uid) chatOn[dmKey(v.name)] = 1; });  // for the name check at login
       if (!GAME && !LINK.on) {  // the chat on its own without the game's Firebase: who is online in the chat
         const on = [];
         snap.forEach(s => { const v = s.val() || {}; if (v.online === true && v.name) on.push({ n: v.name, me: s.key === uid }); });
@@ -403,12 +420,106 @@ try {
   throw e;
 }
 
+/* ---- the chat on its own page, linked to the game's Firebase: the same online list and direct messages as in the game ---- */
+const LOCNAME = { hub: "HUB", skateshop: "SKATE SHOP", downtown: "DOWNTOWN" };  // the same names as in the game
+let linkMe = null;
+function linkPresence() { if (LINK.on && LINK.in && linkMe) set(linkMe, { n: nick.slice(0, 12), l: "" }).catch(() => {}); }  // l "": in the chat, not playing
+function linkUsers() {
+  const o = LINK.online, list = Object.keys(o).map(u => ({ n: String(o[u].n || "?").slice(0, 12), l: o[u].l ? (LOCNAME[o[u].l] || String(o[u].l)) : "", me: u === LINK.uid }));
+  list.sort((a, b) => (b.me - a.me) || a.n.localeCompare(b.n));
+  usersEl.hidden = false; window.chatUsers(list);
+}
+let linkReadyFn; const linkReady = new Promise(r => linkReadyFn = r);  // the first online list (or no link): needed for the name check
+async function linkStart() {
+  try {
+    await new Promise((res, rej) => { const sc = document.createElement("script"); sc.src = "../Skate/firebase-config.js"; sc.onload = res; sc.onerror = () => rej(new Error("no game settings")); document.head.appendChild(sc); });
+    const cfg = window.SKATE_FIREBASE;
+    if (!cfg || !cfg.apiKey || !cfg.databaseURL) throw new Error("no game settings");
+    const gapp = initializeApp(cfg, "game"), gdb = getDatabase(gapp), guid = (await signInAnonymously(getAuth(gapp))).user.uid;
+    Object.assign(LINK, { on: true, db: gdb, uid: guid });
+    linkMe = ref(gdb, "online/" + guid);
+    onValue(ref(gdb, ".info/connected"), sn => { if (sn.val() === true) onDisconnect(linkMe).remove().then(linkPresence).catch(() => {}); });
+    onValue(ref(gdb, "online"), sn => { LINK.online = sn.val() || {}; linkUsers(); linkReadyFn(); }, () => linkReadyFn());
+    const since = Date.now() - 60000;
+    onChildAdded(ref(gdb, "dm/" + guid), sn => {  // your inbox: read once, then removed (like in the game)
+      const m = sn.val(); remove(sn.ref).catch(() => {});
+      if (!m || typeof m.t !== "string" || typeof m.n !== "string" || m.u === guid || (typeof m.ts === "number" && m.ts < since)) return;
+      chatLocal({ k: "dm", from: m.n, to: nick, text: m.t.slice(0, 500), ts: m.ts });
+    }, () => {});
+    tabsEl.hidden = false; document.getElementById("title").hidden = true; drawTabs();
+  } catch (e) { LINK.on = false; linkReadyFn(); }  // without it the chat still works: global messages, its own online list, no direct messages
+}
+async function linkDm(to, text) {
+  const k = dmKey(to), u = Object.keys(LINK.online).find(x => dmKey(LINK.online[x].n || "") === k);
+  if (!u) return String(to) + " is not online.";
+  if (u === LINK.uid) return "That is you.";
+  const msg = { u: LINK.uid, n: nick.slice(0, 12), t: String(text).slice(0, 500), ts: Date.now() };
+  try { const r = push(ref(LINK.db, "dm/" + u)); await set(r, msg); setTimeout(() => remove(r).catch(() => {}), 30000); }
+  catch (e) { return "send failed: " + e.message; }
+  chatLocal({ k: "dm", from: nick, to: LINK.online[u].n, text: msg.t, ts: msg.ts, me: true });
+  return "";
+}
+function ownSend(line) {  // like gameSend(): @name text and the direct tabs are direct messages, the rest is global
+  const m = /^@(\S+)\s+([\s\S]+)$/.exec(line);
+  const dm = (to, text) => { const sp = spamGate(); if (sp) return sys(sp, "err"); linkDm(to, text).then(err => { if (err) sys(err, "err"); else setTab(dmTab(to)); }); };
+  if (m) return dm(m[1], m[2]);
+  if (/^@\S+$/.test(line)) return sys("write a message after the name: @name message", "err");
+  if (tab.startsWith("dm:")) return dm(dmNames[tab], line);
+  send(line);
+}
+
+
+/* login screen: every time the chat is opened on its own page. The name box works like the game's start screen,
+   and a name someone online already has (in the game or in the chat) is refused. */
+const nameTakenNow = n => { const k = dmKey(n); return !!chatOn[k] || Object.keys(LINK.online).some(u => u !== LINK.uid && dmKey(LINK.online[u].n || "") === k); };
+function login() {
+  return new Promise(resolve => {
+    const gate = document.getElementById("gate"), nameEl = document.getElementById("gate-nick"), okEl = document.getElementById("gate-ok"),
+      errEl = document.getElementById("gate-err"), goEl = document.getElementById("gate-go"), first = !hasAccepted();
+    gate.classList.add("login"); gate.hidden = false;
+    document.getElementById("gate-logo").hidden = false;
+    document.getElementById("gate-title").hidden = !first;
+    document.getElementById("gate-rules").hidden = !first;      // the rules and the tick box only the first time
+    document.getElementById("gate-check").hidden = !first;
+    document.querySelector("#gate .hint").hidden = true;
+    let saved = ""; try { saved = localStorage.getItem("chat-nick") || ""; } catch (e) {}
+    nameEl.value = /^guest\d+$/.test(saved) ? "" : saved.replace(/_/g, " ");
+    focusIn(nameEl);
+    nameEl.addEventListener("input", () => { errEl.textContent = ""; });
+    let busy = false;
+    async function enter() {
+      if (busy) return;
+      const raw = nameEl.value.trim(), n = cleanName(raw);
+      if (n.length < 2 || n !== raw.replace(/\s+/g, "_")) { errEl.textContent = "Name: 2–12 characters, letters, numbers, space, _ - ."; return; }
+      if (first && !okEl.checked) { errEl.textContent = "Tick the box to confirm you agree to the rules."; return; }
+      busy = true; nameEl.disabled = goEl.disabled = true; errEl.textContent = "Checking name…";
+      await Promise.race([linkReady, new Promise(r => setTimeout(r, 6000))]);
+      busy = false; nameEl.disabled = goEl.disabled = false;
+      if (nameTakenNow(n)) { errEl.textContent = "That name is already taken."; focusIn(nameEl); return; }  // the same words as the game
+      errEl.textContent = "";
+      setNick(n);
+      try { localStorage.setItem(ACCEPT_KEY, "1"); } catch (e) {}
+      gate.hidden = true; gate.classList.remove("login");
+      focusIn(inEl);
+      resolve();
+    }
+    goEl.addEventListener("click", enter);
+    nameEl.addEventListener("keydown", e => { if (e.key === "Enter") enter(); });
+    okEl.addEventListener("keydown", e => { if (e.key === "Enter") enter(); });
+  });
+}
+if (!GAME_NAME) {
+  linkStart();
+  await login();
+  LINK.in = true; linkPresence();  // only now you show up in the online list
+}
+
 /* my own profile */
 const meRef = ref(db, "users/" + uid);
 let locked = false;
 try {
   const me = (await get(meRef)).val();
-  if (me && me.nameLocked) { locked = true; setNick(me.name); }
+  if (me && me.nameLocked) { locked = true; setNick(me.name); linkPresence(); }
   else await update(meRef, { name: nick });
 } catch (e) {
   statusEl.textContent = "error";
@@ -420,7 +531,7 @@ onValue(meRef, snap => {
   const v = snap.val();
   if (!v) return;
   locked = v.nameLocked === true;
-  if (v.name && v.name !== nick) setNick(v.name);
+  if (v.name && v.name !== nick) { setNick(v.name); linkPresence(); }  // an admin rename shows in the game's list too
 });
 
 /* connection + presence */
@@ -568,82 +679,14 @@ function gameSend(line) {
   send(line);
 }
 
-/* ---- the chat on its own page, linked to the game's Firebase: the same online list and direct messages as in the game ---- */
-const LOCNAME = { hub: "HUB", skateshop: "SKATE SHOP", downtown: "DOWNTOWN" };  // the same names as in the game
-let linkMe = null;
-function linkPresence() { if (LINK.on && linkMe) set(linkMe, { n: nick.slice(0, 12), l: "" }).catch(() => {}); }  // l "": in the chat, not playing
-function linkUsers() {
-  const o = LINK.online, list = Object.keys(o).map(u => ({ n: String(o[u].n || "?").slice(0, 12), l: o[u].l ? (LOCNAME[o[u].l] || String(o[u].l)) : "", me: u === LINK.uid }));
-  list.sort((a, b) => (b.me - a.me) || a.n.localeCompare(b.n));
-  usersEl.hidden = false; window.chatUsers(list);
-}
-async function linkStart() {
-  try {
-    await new Promise((res, rej) => { const sc = document.createElement("script"); sc.src = "../Skate/firebase-config.js"; sc.onload = res; sc.onerror = () => rej(new Error("no game settings")); document.head.appendChild(sc); });
-    const cfg = window.SKATE_FIREBASE;
-    if (!cfg || !cfg.apiKey || !cfg.databaseURL) throw new Error("no game settings");
-    const gapp = initializeApp(cfg, "game"), gdb = getDatabase(gapp), guid = (await signInAnonymously(getAuth(gapp))).user.uid;
-    Object.assign(LINK, { on: true, db: gdb, uid: guid });
-    linkMe = ref(gdb, "online/" + guid);
-    onValue(ref(gdb, ".info/connected"), sn => { if (sn.val() === true) onDisconnect(linkMe).remove().then(linkPresence).catch(() => {}); });
-    onValue(ref(gdb, "online"), sn => { LINK.online = sn.val() || {}; linkUsers(); }, () => {});
-    const since = Date.now() - 60000;
-    onChildAdded(ref(gdb, "dm/" + guid), sn => {  // your inbox: read once, then removed (like in the game)
-      const m = sn.val(); remove(sn.ref).catch(() => {});
-      if (!m || typeof m.t !== "string" || typeof m.n !== "string" || m.u === guid || (typeof m.ts === "number" && m.ts < since)) return;
-      chatLocal({ k: "dm", from: m.n, to: nick, text: m.t.slice(0, 500), ts: m.ts });
-    }, () => {});
-    tabsEl.hidden = false; document.getElementById("title").hidden = true; drawTabs();
-  } catch (e) { LINK.on = false; }  // without it the chat still works: global messages, its own online list, no direct messages
-}
-async function linkDm(to, text) {
-  const k = dmKey(to), u = Object.keys(LINK.online).find(x => dmKey(LINK.online[x].n || "") === k);
-  if (!u) return String(to) + " is not online.";
-  if (u === LINK.uid) return "That is you.";
-  const msg = { u: LINK.uid, n: nick.slice(0, 12), t: String(text).slice(0, 500), ts: Date.now() };
-  try { const r = push(ref(LINK.db, "dm/" + u)); await set(r, msg); setTimeout(() => remove(r).catch(() => {}), 30000); }
-  catch (e) { return "send failed: " + e.message; }
-  chatLocal({ k: "dm", from: nick, to: LINK.online[u].n, text: msg.t, ts: msg.ts, me: true });
-  return "";
-}
-function ownSend(line) {  // like gameSend(): @name text and the direct tabs are direct messages, the rest is global
-  const m = /^@(\S+)\s+([\s\S]+)$/.exec(line);
-  const dm = (to, text) => { const sp = spamGate(); if (sp) return sys(sp, "err"); linkDm(to, text).then(err => { if (err) sys(err, "err"); else setTab(dmTab(to)); }); };
-  if (m) return dm(m[1], m[2]);
-  if (/^@\S+$/.test(line)) return sys("write a message after the name: @name message", "err");
-  if (tab.startsWith("dm:")) return dm(dmNames[tab], line);
-  send(line);
-}
-if (!GAME) linkStart();
-
-async function rename(n) {
-  if (GAME_NAME) return sys("Your chat name is your player name from the game.", "err");
-  const clean = cleanName(n);
-  if (clean.length < 2 || clean !== String(n).trim().replace(/\s+/g, "_")) return sys("usage: /nick <name>  (2–12 characters: letters, numbers, space, _ - .)", "err");
-  const k = dmKey(clean);
-  if (k !== dmKey(nick) && (chatOn[k] || Object.keys(LINK.online).some(u => u !== LINK.uid && dmKey(LINK.online[u].n || "") === k)))
-    return sys("That name is already taken.", "err");  // the same check as the game's start screen: someone online has it
-  if (locked) return sys("Your name was set by the admin and can't be changed.", "err");
-  try {
-    await update(meRef, { name: clean });
-    setNick(clean);
-    linkPresence();  // the game's online list shows the new name
-    sys("you are now " + clean);
-  } catch (e) {
-    sys("can't change name: " + e.message, "err");
-  }
-}
-
 function command(line) {
   const [cmd, ...rest] = line.slice(1).split(" ");
   const arg = rest.join(" ").trim();
-  if (cmd === "nick") {
-    rename(arg);
-  } else if (cmd === "clear") {
+  if (cmd === "clear") {
     curLog.textContent = "";
     if (curLog === logEl) nodes.clear();
   } else if (cmd === "help") {
-    sys((GAME_NAME ? "" : "/nick <name>  change your name\n") + "/clear        clear your screen (others unaffected)\n/help         show this" + ((GAME || LINK.on) ? "\n@name text   direct message (or click a name)" : ""));
+    sys("/clear        clear your screen (others unaffected)\n/help         show this" + ((GAME || LINK.on) ? "\n@name text   direct message (or click a name)" : ""));
   } else {
     sys("unknown command: /" + cmd + " (try /help)", "err");
   }
