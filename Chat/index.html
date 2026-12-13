@@ -21,6 +21,9 @@
   #bar { padding: 6px 12px; color: var(--dim); border-bottom: 1px solid #1c231e; display: flex; justify-content: space-between; }
   #status.on { color: #7fc48a; }
   #log, .log { flex: 1; overflow-y: auto; padding: 10px 12px; }
+  /* the scroll bar is moved out of sight: the list is 24px wider than its box, which clips it (macOS overlay bars ignore the rules below) */
+  #logs { overflow: hidden; }
+  #log, .log { margin-right: -24px; padding-right: 36px; }
   #log[hidden], .log[hidden], #users[hidden], #tabs[hidden], #esc[hidden], #title[hidden] { display: none; }
   /* no visible scroll bar (scrolling still works) */
   * { scrollbar-width: none; }  ::-webkit-scrollbar { display: none; width: 0; height: 0; }
@@ -50,7 +53,7 @@
     #main { flex-direction: column; }
     #users { order: -1; width: auto; align-self: stretch; max-height: 4.4em; margin: 6px 10px 0; display: flex; flex-wrap: wrap; gap: 0 .9em; }
     #users .l { display: none; }
-    #log, .log { padding: 8px 10px; }
+    #log, .log { padding: 8px 34px 8px 10px; }
   }
   .line { white-space: pre-wrap; word-break: break-word; }
   .ts { color: var(--dim); }
@@ -253,8 +256,8 @@ window.chatUsers = list => {
     d.style.color = colorFor(n);
     d.textContent = n;
     if (u.l) { const l = document.createElement("span"); l.className = "l"; l.textContent = " " + String(u.l).toLowerCase(); d.appendChild(l); }
-    d.title = u.me ? "you" : "write to " + n;
-    if (!u.me) d.addEventListener("click", () => {  // writes @name in front of what you are typing
+    d.title = u.me ? "you" : GAME ? "write to " + n : n;
+    if (!u.me && GAME) d.addEventListener("click", () => {  // writes @name in front of what you are typing
       inEl.value = "@" + n + " " + inEl.value.replace(/^@\S+\s*/, "");
       inEl.focus();
       inEl.setSelectionRange(inEl.value.length, inEl.value.length);
@@ -375,6 +378,12 @@ try {
       snap.forEach(s => { next[s.key] = (s.val() || {}).name; });
       names = next;
       refreshNames();
+      if (!GAME) {  // the chat on its own: who is online in the chat (in the game the game sends its players instead)
+        const on = [];
+        snap.forEach(s => { const v = s.val() || {}; if (v.online === true && v.name) on.push({ n: v.name, me: s.key === uid }); });
+        on.sort((a, b) => (b.me - a.me) || String(a.n).localeCompare(String(b.n)));
+        usersEl.hidden = false; window.chatUsers(on);
+      }
       resolve();
     }, reject);
   });
