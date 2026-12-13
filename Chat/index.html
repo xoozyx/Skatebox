@@ -23,6 +23,7 @@
   #log, .log { flex: 1; overflow-y: auto; padding: 10px 12px; }
   #log[hidden], .log[hidden], #users[hidden], #tabs[hidden], #esc[hidden], #title[hidden] { display: none; }
   /* no visible scroll bar (scrolling still works) */
+  * { scrollbar-width: none; }  ::-webkit-scrollbar { display: none; width: 0; height: 0; }
   #log, .log, #users { scrollbar-width: none; }
   #log::-webkit-scrollbar, .log::-webkit-scrollbar, #users::-webkit-scrollbar { width: 0; height: 0; background: transparent; }
   #main { flex: 1; display: flex; min-height: 0; }
@@ -478,8 +479,32 @@ async function trim() {
   } catch (e) { /* cleanup is best-effort */ }
 }
 
+/* spam filter: at least 0.5 s between your messages; more than 10 messages within 10 s: 15 s between messages for 30 minutes.
+   Kept in this browser (localStorage), shared with the game's chat line; every way of sending (global, local, direct) goes through it. */
+const SPAM_KEY = "skateChatSpam";
+window.spamGate = () => {
+  let st;
+  try { st = JSON.parse(localStorage.getItem(SPAM_KEY)) || {}; } catch (e) { st = {}; }
+  const save = () => { try { localStorage.setItem(SPAM_KEY, JSON.stringify(st)); } catch (e) {} };
+  const now = Date.now(), slow = (st.until || 0) > now, gap = slow ? 15000 : 500;
+  if (st.last && now - st.last < gap) {
+    if (!slow) return "Slow down.";
+    const s = Math.ceil((gap - (now - st.last)) / 1000), m = Math.ceil((st.until - now) / 60000);
+    return "Slow mode (too many messages): wait " + s + " s. (" + m + " min left)";
+  }
+  const t = (st.t || []).filter(x => now - x < 10000);
+  t.push(now);
+  if (!slow && t.length > 10) {
+    st.until = now + 30 * 60000; st.last = now; st.t = []; save();
+    return "Too many messages: 15 s between messages for 30 minutes.";
+  }
+  st.t = t; st.last = now; save();
+  return "";
+};
+
 async function send(text) {
   if (blocked) return sys("You are blocked from posting.", "err");
+  { const sp = spamGate(); if (sp) return sys(sp, "err"); }
   try {
     await push(messages, { uid, text, ts: serverTimestamp() });
     trim();
@@ -494,6 +519,7 @@ window.chatSend = async raw => {
   if (!text) return "";
   if (text.startsWith("/")) { command(text); return ""; }
   if (blocked) { sys("You are blocked from posting.", "err"); return "You are blocked from posting."; }
+  { const sp = spamGate(); if (sp) { sys(sp, "err"); return sp; } }
   try {
     await push(messages, { uid, text, ts: serverTimestamp() });
     trim();
@@ -507,6 +533,7 @@ window.chatSend = async raw => {
 toGame({ ready: true });  // the game's quick chat can post now
 
 function toParent(o) {
+  { const sp = spamGate(); if (sp) return sys(sp, "err"); }
   let r;
   try { r = window.parent.skateChatSend(o); } catch (e) { r = "Not connected."; }
   Promise.resolve(r).then(err => {
