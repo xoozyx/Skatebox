@@ -47,6 +47,9 @@
   #users .u:hover { text-decoration: underline; }
   #users .u.me { cursor: default; text-decoration: none; opacity: .6; }
   #users .l { color: var(--dim); }
+  /* a little pixel skateboard: the user is playing the game now */
+  #users .sk { display: inline-block; width: 1.1em; height: .55em; margin-right: .35em; vertical-align: middle; image-rendering: pixelated;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 5' shape-rendering='crispEdges'%3E%3Cpath fill='%23e8b300' d='M1 1h9v1H1z'/%3E%3Cpath fill='%23e8b300' d='M0 0h1v1H0zM10 0h1v1h-1z'/%3E%3Cpath fill='%237aaa8a' d='M2 2h7v1H2z'/%3E%3Cpath fill='%23c8d3c5' d='M2 3h2v2H2zM7 3h2v2H7z'/%3E%3C/svg%3E") center / contain no-repeat; }
   /* a narrow chat (upright on a phone): who is online is a strip under the tabs, the messages get the whole width */
   @media (max-width: 420px) {
     #bar { flex-wrap: wrap; gap: 0 8px; padding: 6px 10px; }
@@ -125,7 +128,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/fireba
 import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
   getDatabase, ref, push, query, limitToLast, orderByKey, endBefore,
-  onChildAdded, onChildRemoved, onValue, onDisconnect, get, update, remove, serverTimestamp
+  onChildAdded, onChildRemoved, onValue, onDisconnect, get, update, remove, serverTimestamp, set
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
 const KEEP = 100;
@@ -152,7 +155,7 @@ let nick = "";
 try { nick = localStorage.getItem("chat-nick") || ""; } catch (e) {}
 if (!nick) nick = "guest" + Math.floor(100 + Math.random() * 900);
 function setNick(n) {
-  nick = String(n).replace(/[^\w\-.]/g, "").slice(0, 20) || nick;
+  nick = String(n).replace(/[^\w\-.]/g, "").slice(0, 12) || nick;  // up to 12, like player names in the game
   try { localStorage.setItem("chat-nick", nick); } catch (e) {}
   promptEl.textContent = nick + " >";
 }
@@ -168,6 +171,10 @@ if (GAME_NAME) setNick(GAME_NAME);
 /* inside the game (online): tabs global / local / direct, who is online, @name for direct messages.
    Local and direct messages are not stored here: the game sends and receives them (skateChatSend, chatLocal) and keeps them only while you play. */
 const GAME = !!GAME_NAME && (() => { try { return typeof window.parent.skateChatSend === "function"; } catch (e) { return false; } })();
+/* on its own page the chat also signs in to the game's Firebase (../Skate/firebase-config.js): the same online list (online/) and direct messages (dm/) as in the game */
+const LINK = { on: false, db: null, uid: null, online: {} };
+/* names: letters, numbers, space, _ - . (spaces become _), 2 to 12 characters: the same rule as the game's start screen */
+const cleanName = n => String(n || "").replace(/[^\w \-.]/g, "").trim().slice(0, 12).replace(/\s+/g, "_");
 const LOGS = { global: logEl, loc: document.getElementById("log-loc") };  // + "dm:<name>" logs, one per player you write with
 const logsEl = document.getElementById("logs");
 const unread = { global: 0, loc: 0 };
@@ -178,9 +185,9 @@ const usersEl = document.getElementById("users"), tabsEl = document.getElementBy
 const dmKey = n => String(n).trim().replace(/\s+/g, "_").toLowerCase();
 function tabLabel(k) { return k === "global" ? "global" : k === "loc" ? "local" : "@" + dmNames[k]; }
 function drawTabs() {
-  if (!GAME) return;
+  if (!GAME && !LINK.on) return;
   tabsEl.textContent = "";
-  for (const k of ["global", "loc", ...dmOrder]) {
+  for (const k of (GAME ? ["global", "loc", ...dmOrder] : ["global", ...dmOrder])) {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "tab" + (k === tab ? " on" : "");
@@ -254,10 +261,11 @@ window.chatUsers = list => {
     const n = String(u.n || "?").replace(/\s+/g, "_"), d = document.createElement("div");
     d.className = "u" + (u.me ? " me" : "");
     d.style.color = colorFor(n);
-    d.textContent = n;
+    if (u.l) { const sk = document.createElement("span"); sk.className = "sk"; sk.title = "playing"; d.appendChild(sk); }  // playing the game now (not only in the chat)
+    d.appendChild(document.createTextNode(n));
     if (u.l) { const l = document.createElement("span"); l.className = "l"; l.textContent = " " + String(u.l).toLowerCase(); d.appendChild(l); }
-    d.title = u.me ? "you" : GAME ? "write to " + n : n;
-    if (!u.me && GAME) d.addEventListener("click", () => {  // writes @name in front of what you are typing
+    d.title = u.me ? "you" : (GAME || LINK.on) ? "write to " + n : n;
+    if (!u.me && (GAME || LINK.on)) d.addEventListener("click", () => {  // writes @name in front of what you are typing
       inEl.value = "@" + n + " " + inEl.value.replace(/^@\S+\s*/, "");
       inEl.focus();
       inEl.setSelectionRange(inEl.value.length, inEl.value.length);
@@ -290,9 +298,9 @@ if (!hasAccepted()) {
     else focusIn(nameEl);
     okEl.addEventListener("keydown", e => { if (e.key === "Enter") enter(); });
     function enter() {
-      const n = GAME_NAME || nameEl.value.trim();
-      if (!GAME_NAME && !/^[\w\-.]{2,20}$/.test(n)) {
-        errEl.textContent = "Nickname must be 2–20 characters: letters, numbers, _ - .";
+      const n = GAME_NAME || cleanName(nameEl.value);
+      if (!GAME_NAME && (n.length < 2 || n.length > 12 || n !== nameEl.value.trim().replace(/\s+/g, "_"))) {
+        errEl.textContent = "Nickname must be 2–12 characters: letters, numbers, space, _ - .";
         return;
       }
       if (!okEl.checked) {
@@ -363,7 +371,7 @@ const windowQuery = query(messages, limitToLast(KEEP));
 const nodes = new Map();
 
 /* names come from the users list, so an admin rename updates old messages too */
-let names = {};
+let names = {}, chatOn = {};
 function refreshNames() {
   document.querySelectorAll(".who").forEach(el => {
     const n = names[el.dataset.uid] || el.dataset.fallback || "unknown";
@@ -378,7 +386,8 @@ try {
       snap.forEach(s => { next[s.key] = (s.val() || {}).name; });
       names = next;
       refreshNames();
-      if (!GAME) {  // the chat on its own: who is online in the chat (in the game the game sends its players instead)
+      chatOn = {}; snap.forEach(s => { const v = s.val() || {}; if (v.online === true && v.name && s.key !== uid) chatOn[dmKey(v.name)] = 1; });  // for the /nick check
+      if (!GAME && !LINK.on) {  // the chat on its own without the game's Firebase: who is online in the chat
         const on = [];
         snap.forEach(s => { const v = s.val() || {}; if (v.online === true && v.name) on.push({ n: v.name, me: s.key === uid }); });
         on.sort((a, b) => (b.me - a.me) || String(a.n).localeCompare(String(b.n)));
@@ -559,14 +568,66 @@ function gameSend(line) {
   send(line);
 }
 
+/* ---- the chat on its own page, linked to the game's Firebase: the same online list and direct messages as in the game ---- */
+const LOCNAME = { hub: "HUB", skateshop: "SKATE SHOP", downtown: "DOWNTOWN" };  // the same names as in the game
+let linkMe = null;
+function linkPresence() { if (LINK.on && linkMe) set(linkMe, { n: nick.slice(0, 12), l: "" }).catch(() => {}); }  // l "": in the chat, not playing
+function linkUsers() {
+  const o = LINK.online, list = Object.keys(o).map(u => ({ n: String(o[u].n || "?").slice(0, 12), l: o[u].l ? (LOCNAME[o[u].l] || String(o[u].l)) : "", me: u === LINK.uid }));
+  list.sort((a, b) => (b.me - a.me) || a.n.localeCompare(b.n));
+  usersEl.hidden = false; window.chatUsers(list);
+}
+async function linkStart() {
+  try {
+    await new Promise((res, rej) => { const sc = document.createElement("script"); sc.src = "../Skate/firebase-config.js"; sc.onload = res; sc.onerror = () => rej(new Error("no game settings")); document.head.appendChild(sc); });
+    const cfg = window.SKATE_FIREBASE;
+    if (!cfg || !cfg.apiKey || !cfg.databaseURL) throw new Error("no game settings");
+    const gapp = initializeApp(cfg, "game"), gdb = getDatabase(gapp), guid = (await signInAnonymously(getAuth(gapp))).user.uid;
+    Object.assign(LINK, { on: true, db: gdb, uid: guid });
+    linkMe = ref(gdb, "online/" + guid);
+    onValue(ref(gdb, ".info/connected"), sn => { if (sn.val() === true) onDisconnect(linkMe).remove().then(linkPresence).catch(() => {}); });
+    onValue(ref(gdb, "online"), sn => { LINK.online = sn.val() || {}; linkUsers(); }, () => {});
+    const since = Date.now() - 60000;
+    onChildAdded(ref(gdb, "dm/" + guid), sn => {  // your inbox: read once, then removed (like in the game)
+      const m = sn.val(); remove(sn.ref).catch(() => {});
+      if (!m || typeof m.t !== "string" || typeof m.n !== "string" || m.u === guid || (typeof m.ts === "number" && m.ts < since)) return;
+      chatLocal({ k: "dm", from: m.n, to: nick, text: m.t.slice(0, 500), ts: m.ts });
+    }, () => {});
+    tabsEl.hidden = false; document.getElementById("title").hidden = true; drawTabs();
+  } catch (e) { LINK.on = false; }  // without it the chat still works: global messages, its own online list, no direct messages
+}
+async function linkDm(to, text) {
+  const k = dmKey(to), u = Object.keys(LINK.online).find(x => dmKey(LINK.online[x].n || "") === k);
+  if (!u) return String(to) + " is not online.";
+  if (u === LINK.uid) return "That is you.";
+  const msg = { u: LINK.uid, n: nick.slice(0, 12), t: String(text).slice(0, 500), ts: Date.now() };
+  try { const r = push(ref(LINK.db, "dm/" + u)); await set(r, msg); setTimeout(() => remove(r).catch(() => {}), 30000); }
+  catch (e) { return "send failed: " + e.message; }
+  chatLocal({ k: "dm", from: nick, to: LINK.online[u].n, text: msg.t, ts: msg.ts, me: true });
+  return "";
+}
+function ownSend(line) {  // like gameSend(): @name text and the direct tabs are direct messages, the rest is global
+  const m = /^@(\S+)\s+([\s\S]+)$/.exec(line);
+  const dm = (to, text) => { const sp = spamGate(); if (sp) return sys(sp, "err"); linkDm(to, text).then(err => { if (err) sys(err, "err"); else setTab(dmTab(to)); }); };
+  if (m) return dm(m[1], m[2]);
+  if (/^@\S+$/.test(line)) return sys("write a message after the name: @name message", "err");
+  if (tab.startsWith("dm:")) return dm(dmNames[tab], line);
+  send(line);
+}
+if (!GAME) linkStart();
+
 async function rename(n) {
   if (GAME_NAME) return sys("Your chat name is your player name from the game.", "err");
-  const clean = n.replace(/[^\w\-.]/g, "").slice(0, 20);
-  if (clean.length < 2) return sys("usage: /nick <name>  (2–20 characters: letters, numbers, _ - .)", "err");
+  const clean = cleanName(n);
+  if (clean.length < 2 || clean !== String(n).trim().replace(/\s+/g, "_")) return sys("usage: /nick <name>  (2–12 characters: letters, numbers, space, _ - .)", "err");
+  const k = dmKey(clean);
+  if (k !== dmKey(nick) && (chatOn[k] || Object.keys(LINK.online).some(u => u !== LINK.uid && dmKey(LINK.online[u].n || "") === k)))
+    return sys("That name is already taken.", "err");  // the same check as the game's start screen: someone online has it
   if (locked) return sys("Your name was set by the admin and can't be changed.", "err");
   try {
     await update(meRef, { name: clean });
     setNick(clean);
+    linkPresence();  // the game's online list shows the new name
     sys("you are now " + clean);
   } catch (e) {
     sys("can't change name: " + e.message, "err");
@@ -582,7 +643,7 @@ function command(line) {
     curLog.textContent = "";
     if (curLog === logEl) nodes.clear();
   } else if (cmd === "help") {
-    sys((GAME_NAME ? "" : "/nick <name>  change your name\n") + "/clear        clear your screen (others unaffected)\n/help         show this" + (GAME ? "\n@name text   direct message (or click a name)" : ""));
+    sys((GAME_NAME ? "" : "/nick <name>  change your name\n") + "/clear        clear your screen (others unaffected)\n/help         show this" + ((GAME || LINK.on) ? "\n@name text   direct message (or click a name)" : ""));
   } else {
     sys("unknown command: /" + cmd + " (try /help)", "err");
   }
@@ -593,7 +654,7 @@ inEl.addEventListener("keydown", e => {
   const line = inEl.value.trim();
   inEl.value = "";
   if (!line) return;
-  if (line.startsWith("/")) command(line); else if (GAME) gameSend(line); else send(line);
+  if (line.startsWith("/")) command(line); else if (GAME) gameSend(line); else if (LINK.on) ownSend(line); else send(line);
 });
 
 document.addEventListener("click", () => {

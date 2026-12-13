@@ -1690,7 +1690,7 @@ async function makeFirebaseBackend(cfg){
  const app=firebase.initializeApp(cfg,'skate'+(makeFirebaseBackend.n=(makeFirebaseBackend.n||0)+1));const cred=await app.auth().signInAnonymously(),db=app.database(),uid=cred.user.uid,ref=loc=>db.ref('players/'+loc+'/'+uid);let slot=-1;
  db.ref('.info/serverTimeOffset').on('value',sn=>{const v=sn.val();if(typeof v==='number')setServerOffset(v,'firebase')}); // Firebase's own estimate of (server time - device time): from here on the game clock follows the Firebase server
  return{uid,
-  async names(locs){const out=[];for(const sn of await Promise.all(locs.map(l=>db.ref('players/'+l).once('value'))))sn.forEach(c=>{const v=c.val();if(v&&typeof v.n==='string')out.push({uid:c.key,n:v.n})});return out}, // who is online (all locations), for the name check
+  async names(locs){const out=[];for(const sn of await Promise.all(locs.map(l=>db.ref('players/'+l).once('value')).concat(db.ref('online').once('value').catch(()=>null))))if(sn)sn.forEach(c=>{const v=c.val();if(v&&typeof v.n==='string')out.push({uid:c.key,n:v.n})});return out}, // who is online (all locations, and people in the chat page), for the name check
   async claimSlot(max){ // the player cap: numbered slots 0..max-1; the database rules only let a signed-in player take a free one
    const occ=(await db.ref('slots').once('value')).val()||{},free=[];for(let n=0;n<max;n++)if(!occ[n])free.push(n);
    for(const n of free){const r=db.ref('slots/'+n),res=await r.transaction(cur=>cur===null||cur===uid?uid:undefined);
@@ -1936,7 +1936,8 @@ function netCfg(){if(!LOCALMODE&&(!window.SKATE_FIREBASE||!FBCFG.apiKey))throw n
  return cfg}
 function getBackend(){if(!BEP){try{const cfg=netCfg();BEP=LOCALMODE?Promise.resolve(makeLocalBackend()):makeFirebaseBackend(cfg);BEP.catch(()=>{BEP=null})}catch(e){return Promise.reject(e)}}return BEP}
 const nameKey=n=>String(n).trim().toLowerCase();
-async function nameTaken(be,nm){const k=nameKey(nm);return (await be.names(Object.keys(LOCS))).some(p=>p.uid!==be.uid&&nameKey(p.n)===k)} // your own entry (same browser, after a reload) does not count
+async function nameTaken(be,nm){const k=chatKey(nm);const nameKey=chatKey; // spaces count as _ (the chat shows them so)
+ return (await be.names(Object.keys(LOCS))).some(p=>p.uid!==be.uid&&nameKey(p.n)===k)} // your own entry (same browser, after a reload) does not count
 const TAKEN='That name is already taken.';
 function joinLock(on){joinBusy=on;$('jn-name').disabled=on;joinBtns()}
 function enterGame(nm,online,nosave){NET.name=nm;if(!nosave)try{localStorage.setItem('skateName',nm)}catch(e){}
