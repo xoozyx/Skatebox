@@ -200,17 +200,17 @@ let dmOrder = [];        // direct message tabs in the order they were opened
 let tab = "global";
 const usersEl = document.getElementById("users"), tabsEl = document.getElementById("tabs");
 const dmKey = n => String(n).trim().replace(/\s+/g, "_").toLowerCase();
-function tabLabel(k) { return k === "global" ? "global" : k === "loc" ? "local" : "@" + dmNames[k]; }
+function tabLabel(k) { return k === "global" ? "global" : k === "loc" ? "local" : k === "news" ? "News" : "@" + dmNames[k]; }
 function drawTabs() {
-  if (!GAME && !LINK.on) return;
+  if (!GAME && !LINK.on && !dmOrder.length) return;
   tabsEl.textContent = "";
-  for (const k of (GAME ? ["global", "loc", ...dmOrder] : ["global", ...dmOrder])) {
+  for (const k of (GAME ? ["global", "loc", ...dmOrder] : ["global", ...dmOrder])) {  // dmOrder: the direct tabs and the News tab
     const b = document.createElement("button");
     b.type = "button";
     b.className = "tab" + (k === tab ? " on" : "");
     b.textContent = tabLabel(k);
     if (unread[k]) { const s = document.createElement("span"); s.className = "n"; s.textContent = " " + unread[k]; b.appendChild(s); }
-    if (k.startsWith("dm:")) {  // x closes the tab (it comes back with the next message)
+    if (k.startsWith("dm:") || k === "news") {  // x closes the tab (it comes back with the next message)
       const x = document.createElement("span"); x.className = "x"; x.textContent = "×"; x.title = "close";
       x.addEventListener("click", e => { e.stopPropagation(); dmOrder = dmOrder.filter(d => d !== k); if (tab === k) setTab("global"); else drawTabs(); });
       b.appendChild(x);
@@ -232,7 +232,7 @@ function dmTab(name) {
   return k;
 }
 /* what the game needs to know: "global", "loc" or "dm:<name>" */
-const tabId = () => tab.startsWith("dm:") ? "dm:" + dmNames[tab] : tab;
+const tabId = () => tab === "news" ? "dm:" + NEWS : tab.startsWith("dm:") ? "dm:" + dmNames[tab] : tab;  // News looks like a direct conversation to the game (its mail icon)
 function setTab(k) {
   tab = k; curLog = LOGS[k]; unread[k] = 0;
   for (const x in LOGS) LOGS[x].hidden = x !== k;
@@ -242,7 +242,7 @@ function setTab(k) {
   toGame({ tab: tabId() });  // the game takes the mail icon off when you look at a conversation
 }
 window.chatTab = tabId;
-window.chatOpenDm = name => setTab(dmTab(name));
+window.chatOpenDm = name => setTab(dmKey(name) === dmKey(NEWS) ? newsTab() : dmTab(name));
 function bump(k) { if (k !== tab) { unread[k] = (unread[k] || 0) + 1; drawTabs(); } }
 function msgLine(ts, who, whoColor, text) {
   const d = document.createElement("div");
@@ -270,8 +270,67 @@ function chatLocal(m, quiet) {
 }
 window.chatLocal = m => chatLocal(m);
 window.chatLocalAll = list => { for (const m of list || []) chatLocal(m, true); };
+/* News: a read-only conversation that every player gets when he logs in (the game or the chat):
+   the text of ../Skate/data/News.txt and the next premiere of the skate shop TV (../Skate/data/Level_skateshop_screen.txt).
+   Made here, in this browser only: nothing is saved on the server. "News" cannot be taken as a player name. */
+const NEWS = "News", NEWSCOL = "#e8b300";
+function newsTab() {
+  const k = "news";
+  if (!LOGS[k]) { const d = document.createElement("div"); d.className = "log"; d.hidden = true; logsEl.appendChild(d); LOGS[k] = d; unread[k] = 0; }
+  if (!dmOrder.includes(k)) dmOrder.unshift(k);
+  return k;
+}
+const pad2 = x => String(x).padStart(2, "0");
+function premiereText(t) {  // the premiere block of the TV file -> one line, or "" (none, or already over)
+  const sec = {}; let cur = null;
+  for (const raw of String(t).split(/\r?\n/)) {
+    const l = raw.trim(); if (!l) continue; const h = l.toLowerCase();
+    if (/^(videos|premiere|premiere date|premiere time|premiere length|premiere video length)$/.test(h)) { cur = h === "premiere video length" ? "premiere length" : h; sec[cur] = sec[cur] || []; continue; }
+    if (cur) sec[cur].push(l);
+  }
+  const dm = /(\d{1,2})[./-](\d{1,2})[./-](\d{4})/.exec((sec["premiere date"] || [])[0] || ""), tm = /(\d{1,2})[:.](\d{2})/.exec((sec["premiere time"] || [])[0] || "");
+  if (!(sec.premiere || [])[0] || !dm || !tm) return "";
+  const ln = ((sec["premiere length"] || [])[0] || "").split(":").map(Number), len = ln.length > 1 && ln.every(x => x >= 0) ? ln.reduce((a, x) => a * 60 + x, 0) : 3600;
+  const at = Date.UTC(+dm[3], +dm[2] - 1, +dm[1], +tm[1], +tm[2]) - 3 * 3600e3;  // the file is Istanbul time (UTC+3), like the game
+  const now = Date.now();
+  if (now >= at + len * 1000) return "";  // it is over
+  const loc = new Date(at), mine = pad2(loc.getDate()) + "." + pad2(loc.getMonth() + 1) + " " + pad2(loc.getHours()) + ":" + pad2(loc.getMinutes());
+  if (now >= at) return "The new video premiere is on now! Come to the skate shop and watch it on the TV.";
+  return "Next video premiere: " + pad2(+dm[1]) + "." + pad2(+dm[2]) + "." + dm[3] + " at " + pad2(+tm[1]) + ":" + tm[2] + " (Istanbul time; " + mine + " your time). Watch it on the TV in the skate shop!";
+}
+async function newsLoad() {
+  const get = async f => { try { const r = await fetch("../Skate/data/" + f + "?t=" + Date.now()); return r.ok ? await r.text() : ""; } catch (e) { return ""; } };
+  const [txt, scr] = await Promise.all([get("News.txt"), get("Level_skateshop_screen.txt")]);
+  const lines = [txt.trim(), premiereText(scr)].filter(Boolean);
+  if (!lines.length) return;
+  const k = newsTab();
+  for (const t of lines) { addLine(msgLine(Date.now(), NEWS, NEWSCOL, t), LOGS[k]); bump(k); }
+  drawTabs();
+  toGame({ dmnew: NEWS });  // in the game: the mail icon
+}
+/* joins: when someone comes into the game or the chat, a line in the global chat (and the game's message lines). Not saved on the server. */
+let seenUsers = null; const goneAt = {};
+function joinNotes(list) {
+  if (!list.length) return;
+  const now = Date.now(), cur = {};
+  for (const u of list) cur[dmKey(u.n)] = { n: String(u.n).replace(/\s+/g, "_"), g: !!u.l, me: !!u.me };
+  if (seenUsers) {
+    for (const k in cur) {
+      const u = cur[k], was = seenUsers[k];
+      if (u.me) continue;
+      if (!was && now - (goneAt[k] || 0) < 60000) continue;  // a short drop (reconnect, reload): no new line
+      if (was && (was.g || !u.g)) continue;  // already here (only chat -> the game is news)
+      const text = u.n + (u.g ? " joined the game." : " joined the chat.");
+      sys(text, "sys", logEl);
+      toGame({ sysmsg: text });
+    }
+    for (const k in seenUsers) if (!cur[k]) goneAt[k] = now;
+  }
+  seenUsers = cur;
+}
 /* who is online in the game: [{n, l, me}] */
 window.chatUsers = list => {
+  joinNotes(list || []);
   usersEl.textContent = "";
   const h = document.createElement("div"); h.className = "h"; h.textContent = "online " + (list || []).length; usersEl.appendChild(h);
   for (const u of list || []) {
@@ -423,9 +482,25 @@ try {
 /* ---- the chat on its own page, linked to the game's Firebase: the same online list and direct messages as in the game ---- */
 const LOCNAME = { hub: "HUB", skateshop: "SKATE SHOP", downtown: "DOWNTOWN" };  // the same names as in the game
 let linkMe = null;
-function linkPresence() { if (LINK.on && LINK.in && linkMe) set(linkMe, { n: nick.slice(0, 12), l: "" }).catch(() => {}); }  // l "": in the chat, not playing
+/* you in the game's online list (l "": in the chat, not playing). A background tab can lose its connection: the server then removes you (onDisconnect),
+   and the first write after coming back can fail while the sign-in token is refreshed. So: written again on every reconnect, whenever the list
+   comes without you, when the tab is shown again, and retried (with a fresh token) until it works. */
+let presBusy = false, presRetry = 0;
+function linkPresence() {
+  if (!(LINK.on && LINK.in && linkMe) || presBusy) return;
+  presBusy = true;
+  set(linkMe, { n: nick.slice(0, 12), l: "" }).then(() => { presBusy = false; presRetry = 0; }).catch(() => {
+    presBusy = false;
+    const wait = Math.min(30000, 2000 * 2 ** presRetry++);
+    try { LINK.auth.currentUser.getIdToken(true).catch(() => {}); } catch (e) {}
+    setTimeout(linkPresence, wait);
+  });
+}
 function linkUsers() {
-  const o = LINK.online, list = Object.keys(o).map(u => ({ n: String(o[u].n || "?").slice(0, 12), l: o[u].l ? (LOCNAME[o[u].l] || String(o[u].l)) : "", me: u === LINK.uid }));
+  const o = LINK.online;
+  if (LINK.in && LINK.conn && !o[LINK.uid]) linkPresence();  // the list came without you (dropped while the tab slept): back in
+  const list = Object.keys(o).map(u => ({ n: String(o[u].n || "?").slice(0, 12), l: o[u].l ? (LOCNAME[o[u].l] || String(o[u].l)) : "", me: u === LINK.uid }));
+  if (LINK.in && !o[LINK.uid]) list.push({ n: nick.slice(0, 12), l: "", me: true });  // you are always in your own list (while your entry is written again)
   list.sort((a, b) => (b.me - a.me) || a.n.localeCompare(b.n));
   usersEl.hidden = false; window.chatUsers(list);
 }
@@ -435,11 +510,14 @@ async function linkStart() {
     await new Promise((res, rej) => { const sc = document.createElement("script"); sc.src = "../Skate/firebase-config.js"; sc.onload = res; sc.onerror = () => rej(new Error("no game settings")); document.head.appendChild(sc); });
     const cfg = window.SKATE_FIREBASE;
     if (!cfg || !cfg.apiKey || !cfg.databaseURL) throw new Error("no game settings");
-    const gapp = initializeApp(cfg, "game"), gdb = getDatabase(gapp), guid = (await signInAnonymously(getAuth(gapp))).user.uid;
-    Object.assign(LINK, { on: true, db: gdb, uid: guid });
+    const gapp = initializeApp(cfg, "game"), gauth = getAuth(gapp), gdb = getDatabase(gapp), guid = (await signInAnonymously(gauth)).user.uid;
+    Object.assign(LINK, { on: true, db: gdb, uid: guid, auth: gauth, conn: false });
     linkMe = ref(gdb, "online/" + guid);
-    onValue(ref(gdb, ".info/connected"), sn => { if (sn.val() === true) onDisconnect(linkMe).remove().then(linkPresence).catch(() => {}); });
-    onValue(ref(gdb, "online"), sn => { LINK.online = sn.val() || {}; linkUsers(); linkReadyFn(); }, () => linkReadyFn());
+    onValue(ref(gdb, ".info/connected"), sn => { LINK.conn = sn.val() === true; if (LINK.conn) onDisconnect(linkMe).remove().then(linkPresence).catch(() => setTimeout(linkPresence, 2000)); });
+    document.addEventListener("visibilitychange", () => { if (!document.hidden && LINK.in && LINK.conn && !LINK.online[LINK.uid]) linkPresence(); });  // the tab is shown again
+    const onlineSub = () => onValue(ref(gdb, "online"), sn => { LINK.online = sn.val() || {}; linkUsers(); linkReadyFn(); },
+      () => { linkReadyFn(); try { gauth.currentUser.getIdToken(true).catch(() => {}); } catch (e) {} setTimeout(onlineSub, 5000); });  // cancelled by the server (sign-in token being refreshed): listen again
+    onlineSub();
     const since = Date.now() - 60000;
     onChildAdded(ref(gdb, "dm/" + guid), sn => {  // your inbox: read once, then removed (like in the game)
       const m = sn.val(); remove(sn.ref).catch(() => {});
@@ -495,7 +573,7 @@ function login() {
       busy = true; nameEl.disabled = goEl.disabled = true; errEl.textContent = "Checking name…";
       await Promise.race([linkReady, new Promise(r => setTimeout(r, 6000))]);
       busy = false; nameEl.disabled = goEl.disabled = false;
-      if (nameTakenNow(n)) { errEl.textContent = "That name is already taken."; focusIn(nameEl); return; }  // the same words as the game
+      if (nameTakenNow(n) || dmKey(n) === dmKey(NEWS)) { errEl.textContent = "That name is already taken."; focusIn(nameEl); return; }  // the same words as the game
       errEl.textContent = "";
       setNick(n);
       try { localStorage.setItem(ACCEPT_KEY, "1"); } catch (e) {}
@@ -513,6 +591,7 @@ if (!GAME_NAME) {
   await login();
   LINK.in = true; linkPresence();  // only now you show up in the online list
 }
+newsLoad();  // you have logged in: the News conversation
 
 /* my own profile */
 const meRef = ref(db, "users/" + uid);
@@ -697,6 +776,7 @@ inEl.addEventListener("keydown", e => {
   const line = inEl.value.trim();
   inEl.value = "";
   if (!line) return;
+  if (tab === "news" && !line.startsWith("/")) { sys("News is read only.", "err"); return; }
   if (line.startsWith("/")) command(line); else if (GAME) gameSend(line); else if (LINK.on) ownSend(line); else send(line);
 });
 

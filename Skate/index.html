@@ -242,7 +242,8 @@ function feedAdd(name,text,sys,tag){const fd=document.getElementById('feed'),l=d
  if(tag){const i=document.createElement('i');i.textContent=tag+' ';l.appendChild(i)}
  if(name){const b=document.createElement('b');b.textContent=name+': ';b.style.color=nameCol(name);l.appendChild(b)}l.appendChild(document.createTextNode(text));fd.appendChild(l);
  while(fd.children.length>FEEDN)fd.firstChild.remove();setTimeout(()=>l.classList.add('go'),(FEEDT-1)*1000);setTimeout(()=>l.remove(),FEEDT*1000)}
-window.skateChatMsg=m=>{if(!m)return;if(m.down||m.ready||'online' in m||'tab' in m){chatStatus(m);return}if(m.old||typeof m.text!=='string')return;feedAdd(String(m.name||'?'),m.text)}; // called by the chat page for every message (old = from before you joined)
+window.skateChatMsg=m=>{if(!m)return;if(typeof m.dmnew==='string'){dmNew(m.dmnew);return}if(typeof m.sysmsg==='string'){feedAdd('',m.sysmsg,true);return} // the News conversation (mail icon) / someone joined (a grey line)
+ if(m.down||m.ready||'online' in m||'tab' in m){chatStatus(m);return}if(m.old||typeof m.text!=='string')return;feedAdd(String(m.name||'?'),m.text)}; // called by the chat page for every message (old = from before you joined)
 const chatWin=()=>{try{return document.getElementById('ch-frame').contentWindow}catch(e){return null}};
 // local and direct messages go through the game's database (see chat channels in start()); the game keeps them here (LMSG) only while you play and hands them to the chat page
 var LMSG=[],CUSERS=[],chatSendHook=null;
@@ -2064,6 +2065,10 @@ async function makeFirebaseBackend(cfg){
  const V='10.12.2',B='https://www.gstatic.com/firebasejs/'+V+'/';
  await loadScript(B+'firebase-app-compat.js');await loadScript(B+'firebase-auth-compat.js');await loadScript(B+'firebase-database-compat.js');
  const app=firebase.initializeApp(cfg,'skate'+(makeFirebaseBackend.n=(makeFirebaseBackend.n||0)+1));const cred=await app.auth().signInAnonymously(),db=app.database(),uid=cred.user.uid,ref=loc=>db.ref('players/'+loc+'/'+uid);let slot=-1;
+ let pres=null,presBusy=false,presTry=0,conn=false; // a background tab can lose its connection: the server removes you from online/ and frees your slot (onDisconnect); on every reconnect both are taken again, and online/ is written again whenever it comes without you (retried with a fresh sign-in token)
+ const presPut=()=>{if(!pres||presBusy||!conn)return;presBusy=true;const r=db.ref('online/'+uid);r.onDisconnect().remove();r.set(pres).then(()=>{presBusy=false;presTry=0}).catch(()=>{presBusy=false;const u=app.auth().currentUser;if(u)u.getIdToken(true).catch(()=>{});setTimeout(presPut,Math.min(30000,2000*2**presTry++))})};
+ db.ref('.info/connected').on('value',sn=>{conn=sn.val()===true;if(!conn)return;presPut();if(slot>=0){const r=db.ref('slots/'+slot);r.transaction(c=>c===null||c===uid?uid:undefined).then(res=>{if(res.committed&&res.snapshot.val()===uid)r.onDisconnect().remove()}).catch(()=>{})}}); // (if someone else took your slot meanwhile you keep playing)
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)presPut()});
  db.ref('.info/serverTimeOffset').on('value',sn=>{const v=sn.val();if(typeof v==='number')setServerOffset(v,'firebase')}); // Firebase's own estimate of (server time - device time): from here on the game clock follows the Firebase server
  return{uid,
   async names(locs){const out=[];for(const sn of await Promise.all(locs.map(l=>db.ref('players/'+l).once('value')).concat(db.ref('online').once('value').catch(()=>null))))if(sn)sn.forEach(c=>{const v=c.val();if(v&&typeof v.n==='string')out.push({uid:c.key,n:v.n})});return out}, // who is online (all locations, and people in the chat page), for the name check
@@ -2084,8 +2089,8 @@ async function makeFirebaseBackend(cfg){
   wput(path,v){db.ref('world/'+path).set(v).catch(worldOff)},       // the shared world: cars, NPCs, shop lights
   wsub(path,cb){const r=db.ref('world/'+path),a=r.on('child_added',s=>cb(s.key,s.val()),worldOff),c=r.on('child_changed',s=>cb(s.key,s.val()),worldOff);return()=>{r.off('child_added',a);r.off('child_changed',c)}},
   // chat channels (see chat channels in start()): online/<uid> = who plays where; lchat/<loc> = location chat (each message removed after 15 s); dm/<uid> = your inbox (removed as soon as you read it, unread ones after 30 s)
-  presence(n,l){const r=db.ref('online/'+uid);r.onDisconnect().remove();return r.set({n,l})},
-  onlineSub(cb){db.ref('online').on('value',s=>cb(s.val()||{}),()=>cb({}))},
+  presence(n,l){pres={n,l};const r=db.ref('online/'+uid);r.onDisconnect().remove();return r.set(pres)},
+  onlineSub(cb){const sub=()=>db.ref('online').on('value',s=>{const v=s.val()||{};if(pres&&conn&&!v[uid])presPut();cb(v)},()=>{const u=app.auth().currentUser;if(u)u.getIdToken(true).catch(()=>{});setTimeout(sub,5000)});sub()}, // the list came without you: back in; cancelled by the server (token being refreshed): listen again (the last list stays)
   dmSub(cb){db.ref('dm/'+uid).on('child_added',s=>{const v=s.val();s.ref.remove().catch(()=>{});cb(v)},()=>{})},
   async dmSend(to,m){const r=db.ref('dm/'+to).push();await r.set(m);setTimeout(()=>r.remove().catch(()=>{}),30000)},
   async lsend(loc,m){const r=db.ref('lchat/'+loc).push();await r.set(m);r.onDisconnect().remove();setTimeout(()=>r.remove().catch(()=>{}),15000)},
@@ -2314,7 +2319,8 @@ function netCfg(){if(!LOCALMODE&&(!window.SKATE_FIREBASE||!FBCFG.apiKey))throw n
  return cfg}
 function getBackend(){if(!BEP){try{const cfg=netCfg();BEP=LOCALMODE?Promise.resolve(makeLocalBackend()):makeFirebaseBackend(cfg);BEP.catch(()=>{BEP=null})}catch(e){return Promise.reject(e)}}return BEP}
 const nameKey=n=>String(n).trim().toLowerCase();
-async function nameTaken(be,nm){const k=chatKey(nm);const nameKey=chatKey; // spaces count as _ (the chat shows them so)
+async function nameTaken(be,nm){const k=chatKey(nm);if(k==='news')return true; // News is the chat's news conversation
+ const nameKey=chatKey; // spaces count as _ (the chat shows them so)
  return (await be.names(Object.keys(LOCS))).some(p=>p.uid!==be.uid&&nameKey(p.n)===k)} // your own entry (same browser, after a reload) does not count
 const TAKEN='That name is already taken.';
 function joinLock(on){joinBusy=on;$('jn-name').disabled=on;joinBtns()}
