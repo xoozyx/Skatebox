@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>chat</title>
+<title>Skatebox Chat</title>
 <!-- the same icons as the game (tab icon, iPhone / Android home screen) -->
 <link rel="icon" type="image/png" sizes="16x16" href="../Skate/assets/GUI/Favicon_Chat.png" id="favicon">
 <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png">
@@ -208,7 +208,7 @@ let dmOrder = [];        // direct message tabs in the order they were opened
 let tab = "global";
 const usersEl = document.getElementById("users"), tabsEl = document.getElementById("tabs");
 const dmKey = n => String(n).trim().replace(/\s+/g, "_").toLowerCase();
-function tabLabel(k) { return k === "global" ? "global" : k === "loc" ? "local" : k === "news" ? "News" : "@" + dmNames[k]; }
+function tabLabel(k) { return k === "global" ? "global" : k === "loc" ? "local" : k === "news" ? "News" : k === "debug" ? "Debug" : "@" + dmNames[k]; }
 function drawTabs() {
   if (!GAME && !LINK.on && !dmOrder.length) return;
   tabsEl.textContent = "";
@@ -218,7 +218,7 @@ function drawTabs() {
     b.className = "tab" + (k === tab ? " on" : "");
     b.textContent = tabLabel(k);
     if (unread[k]) { const s = document.createElement("span"); s.className = "n"; s.textContent = " " + unread[k]; b.appendChild(s); }
-    if (k.startsWith("dm:") || k === "news") {  // x closes the tab (it comes back with the next message)
+    if (k.startsWith("dm:") || k === "news" || k === "debug") {  // x closes the tab (it comes back with the next message)
       const x = document.createElement("span"); x.className = "x"; x.textContent = "×"; x.title = "close";
       x.addEventListener("click", e => { e.stopPropagation(); dmOrder = dmOrder.filter(d => d !== k); if (tab === k) setTab("global"); else drawTabs(); });
       b.appendChild(x);
@@ -240,7 +240,7 @@ function dmTab(name) {
   return k;
 }
 /* what the game needs to know: "global", "loc" or "dm:<name>" */
-const tabId = () => tab === "news" ? "dm:" + NEWS : tab.startsWith("dm:") ? "dm:" + dmNames[tab] : tab;  // News looks like a direct conversation to the game (its mail icon)
+const tabId = () => tab === "news" ? "dm:" + NEWS : tab === "debug" ? "dm:Debug" : tab.startsWith("dm:") ? "dm:" + dmNames[tab] : tab;  // News looks like a direct conversation to the game (its mail icon)
 function setTab(k) {
   tab = k; curLog = LOGS[k]; unread[k] = 0;
   for (const x in LOGS) LOGS[x].hidden = x !== k;
@@ -250,7 +250,7 @@ function setTab(k) {
   toGame({ tab: tabId() });  // the game takes the mail icon off when you look at a conversation
 }
 window.chatTab = tabId;
-window.chatOpenDm = name => setTab(dmKey(name) === dmKey(NEWS) ? newsTab() : dmTab(name));
+window.chatOpenDm = name => setTab(dmKey(name) === dmKey(NEWS) ? newsTab() : dmKey(name) === "debug" ? debugTab() : dmTab(name));
 function bump(k) { if (k !== tab) { unread[k] = (unread[k] || 0) + 1; drawTabs(); } }
 function msgLine(ts, who, whoColor, text) {
   const d = document.createElement("div");
@@ -334,6 +334,19 @@ function premiereText(t) {  // the premiere block of the TV file -> one line, or
   if (now >= at) return "The new video premiere is on now! Come to the skate shop and watch it on the TV.";
   return "Next video premiere: " + pad2(+dm[1]) + "." + pad2(+dm[2]) + "." + dm[3] + " at " + pad2(+tm[1]) + ":" + tm[2] + " (Istanbul time; " + mine + " your time). Watch it on the TV in the skate shop!";
 }
+/* Debug: the game's problem messages (?debug mode only), as a read-only conversation. The game sends them with chatDebug([{t, ts}]). */
+function debugTab() {
+  const k = "debug";
+  if (!LOGS[k]) { const d = document.createElement("div"); d.className = "log"; d.hidden = true; logsEl.appendChild(d); LOGS[k] = d; unread[k] = 0; }
+  if (!dmOrder.includes(k)) dmOrder.unshift(k);
+  return k;
+}
+window.chatDebug = list => {
+  if (!list || !list.length) return;
+  const k = debugTab();
+  for (const m of list) { addLine(msgLine(m.ts || Date.now(), "Debug", "#e07a6b", String(m.t)), LOGS[k]); bump(k); }
+  drawTabs();
+};
 async function newsLoad() {
   const get = async f => { try { const r = await fetch("../Skate/data/" + f + "?t=" + Date.now()); return r.ok ? await r.text() : ""; } catch (e) { return ""; } };
   const [txt, scr] = await Promise.all([get("News.txt"), get("Level_skateshop_screen.txt")]);
@@ -812,7 +825,7 @@ inEl.addEventListener("keydown", e => {
   const line = inEl.value.trim();
   inEl.value = "";
   if (!line) return;
-  if (tab === "news" && !line.startsWith("/")) { sys("News is read only.", "err"); return; }
+  if ((tab === "news" || tab === "debug") && !line.startsWith("/")) { sys((tab === "news" ? "News" : "Debug") + " is read only.", "err"); return; }
   if (line.startsWith("/")) command(line); else if (GAME) gameSend(line); else if (LINK.on) ownSend(line); else send(line);
 });
 
