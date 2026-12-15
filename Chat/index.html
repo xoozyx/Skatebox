@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>chat</title>
+<!-- the same icons as the game (tab icon, iPhone / Android home screen) -->
+<link rel="icon" type="image/png" sizes="16x16" href="../Skate/assets/GUI/Favicon_Chat.png" id="favicon">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Chat">
+<meta name="theme-color" content="#071820">
 <style>
   :root {
     --bg: #0c0f0d;
@@ -265,10 +273,38 @@ function chatLocal(m, quiet) {
     const from = String(m.from || "?").replace(/\s+/g, "_"), to = String(m.to || "?").replace(/\s+/g, "_");
     const k = dmTab(m.me ? to : from);
     addLine(msgLine(m.ts, m.me ? "you" : from, colorFor(from), m.text), LOGS[k]);
-    if (!quiet && !m.me) bump(k); else drawTabs();
+    if (!quiet && !m.me) { bump(k); dmAway(); } else drawTabs();
   }
 }
 window.chatLocal = m => chatLocal(m);
+/* a direct message while this browser tab is not the one you look at: the tab shows how many, "(2) chat", and its icon gets a red dot
+   (on a home-screen app also the app badge, where the system supports it). Cleared when you come back to the tab. Only on the chat's own page. */
+const TITLE = document.title, FAV = document.getElementById("favicon"), FAV0 = FAV.href;
+let away = 0, favDot = null;
+function favWithDot(cb) {
+  if (favDot) return cb(favDot);
+  const im = new Image();
+  im.onload = () => {
+    const c = document.createElement("canvas"); c.width = c.height = 32;
+    const g = c.getContext("2d"); g.imageSmoothingEnabled = false; g.drawImage(im, 0, 0, 32, 32);
+    g.fillStyle = "#071820"; g.fillRect(17, 0, 15, 15);  // a dark edge round the dot
+    g.fillStyle = "#e33"; g.fillRect(19, 2, 11, 11);
+    try { favDot = c.toDataURL("image/png"); } catch (e) { favDot = FAV0; }
+    cb(favDot);
+  };
+  im.onerror = () => cb(FAV0);
+  im.src = FAV0;
+}
+function tabBadge() {
+  document.title = away ? "(" + away + ") " + TITLE : TITLE;
+  if (away) favWithDot(u => { if (away) FAV.href = u; }); else FAV.href = FAV0;
+  try { if (away && navigator.setAppBadge) navigator.setAppBadge(away).catch(() => {}); else if (!away && navigator.clearAppBadge) navigator.clearAppBadge().catch(() => {}); } catch (e) {}
+}
+const tabAway = () => document.hidden || !document.hasFocus();
+function dmAway() { if (GAME || !tabAway()) return; away++; tabBadge(); }
+function tabBack() { if (!away || tabAway()) return; away = 0; tabBadge(); }
+document.addEventListener("visibilitychange", tabBack);
+window.addEventListener("focus", tabBack);
 window.chatLocalAll = list => { for (const m of list || []) chatLocal(m, true); };
 /* News: a read-only conversation that every player gets when he logs in (the game or the chat):
    the text of ../Skate/data/News.txt and the next premiere of the skate shop TV (../Skate/data/Level_skateshop_screen.txt).
@@ -332,7 +368,7 @@ function joinNotes(list) {
 window.chatUsers = list => {
   joinNotes(list || []);
   usersEl.textContent = "";
-  const h = document.createElement("div"); h.className = "h"; h.textContent = "online " + (list || []).length; usersEl.appendChild(h);
+  const h = document.createElement("div"); h.className = "h"; h.textContent = "Online: " + (list || []).length; usersEl.appendChild(h);
   for (const u of list || []) {
     const n = String(u.n || "?").replace(/\s+/g, "_"), d = document.createElement("div");
     d.className = "u" + (u.me ? " me" : "");

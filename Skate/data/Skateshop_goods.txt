@@ -1,0 +1,99 @@
+Hat 01
+Safety helmet
+45
+
+Hat 02
+Baseball cap
+30
+
+Hat 03
+hat 03
+30
+
+Hat 04
+hat 04
+30
+
+Hat 05
+hat 05
+30
+
+Hat 06
+hat 06
+30
+
+Hat 07
+hat 07
+30
+
+Pants 01
+pants 01
+40
+
+Pants 02
+pants 02
+40
+
+Pants 03
+pants 03
+40
+
+Pants 04
+pants 04
+40
+
+Pants 05
+pants 05
+40
+
+Pants 06
+pants 06
+40
+
+Shirt 01
+shirt 01
+35
+
+Shirt 02
+shirt 02
+35
+
+Shirt 03
+shirt 03
+35
+
+Shirt 04
+shirt 04
+35
+
+Shirt 05
+shirt 05
+35
+
+Shirt 06
+shirt 06
+35
+
+Skateboard 01
+skateboard 01
+60
+
+Skateboard 02
+skateboard 02
+60
+
+Skateboard 03
+skateboard 03
+60
+
+Skateboard 04
+skateboard 04
+60
+
+Skateboard 05
+skateboard 05
+60
+
+Skateboard 06
+skateboard 06
+60
