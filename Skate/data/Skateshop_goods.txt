@@ -7,93 +7,109 @@ Baseball cap
 30
 
 Hat 03
-hat 03
+Backward cap
 30
 
 Hat 04
-hat 04
+Pom-pom beanie
 30
 
 Hat 05
-hat 05
+Hat
 30
 
 Hat 06
-hat 06
+Bandana
 30
 
 Hat 07
-hat 07
+Beanie
 30
 
 Pants 01
-pants 01
+Pants
 40
 
 Pants 02
-pants 02
+Baggy pants
 40
 
 Pants 03
-pants 03
+Wide pants
 40
 
 Pants 04
-pants 04
+Short pants
 40
 
 Pants 05
-pants 05
+Baggy short pants
 40
 
 Pants 06
-pants 06
+Jeans
+40
+
+Pants 07
+Baggy jeans
+40
+
+Pants 08
+Wide jeans
+40
+
+Pants 09
+Short jeans
+40
+
+Pants 10
+Baggy short jeans
 40
 
 Shirt 01
-shirt 01
+T-shirt
 35
 
 Shirt 02
-shirt 02
+Striped t-shirt
 35
 
 Shirt 03
-shirt 03
+Button shirt
 35
 
 Shirt 04
-shirt 04
+Open shirt
 35
 
 Shirt 05
-shirt 05
+Sleeveless shirt
 35
 
 Shirt 06
-shirt 06
+Hoodie
 35
 
 Skateboard 01
-skateboard 01
+skateboard deck
 60
 
 Skateboard 02
-skateboard 02
+skateboard deck
 60
 
 Skateboard 03
-skateboard 03
+skateboard deck
 60
 
 Skateboard 04
-skateboard 04
+skateboard deck
 60
 
 Skateboard 05
-skateboard 05
+skateboard deck
 60
 
 Skateboard 06
-skateboard 06
+skateboard deck
 60
