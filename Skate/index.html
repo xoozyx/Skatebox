@@ -133,7 +133,8 @@ const GM=3,GGAP=7,GBTN=18,GBG=3,GIG=4,GCOL=2*GBTN+GIG,PHS={c:{h:64,scr:[8,26,20,
 const guiImgs={};let PHOPEN=false,phoneDraw=null,PHDREW=false;var DMNEW=[];const MAIL=['YYYYY','YY.YY','Y.Y.Y','YYYYY'],MAILW=4,MAILH=4; // MAIL: drawn only if Icon_Mail.png is missing; MAILW/H: the icon's size in phone pixels (8x8 at half the phone's pixel size) // DMNEW, MAIL: see unread direct messages // the phone: closed (clock) or opened (clock, date, weather for 7 game days); phoneDraw is set in start()
 function placePhone(){const s=CS,L=PHOPEN?PHS.o:PHS.c,el=document.getElementById('btn-phone'),c=document.getElementById('phscr'),[sx,sy,sw,sh]=L.scr; // same pixel size as the icons (1 sprite pixel = 1 GUI pixel)
  {const mo=document.getElementById('money'),mi=mo.querySelector('img'),mt=document.getElementById('mn'); // money: the note and "x <money>" at half size (the note 13x9: 2 of its pixels per GUI pixel; PixelFont at 4 px per em), centred under the closed phone and no wider than it (36); hidden while the phone is open (it is longer)
-  const px0=GM+FRW+GGAP+(GCOL-36)/2;mo.style.left=px0*s+'px';mo.style.width=36*s+'px';mo.style.justifyContent='center';mo.style.top=(GM+GBTN+GBG+PHS.c.h+3)*s+'px';mi.style.width=13*s+'px';mi.style.height=9*s+'px';mt.style.fontSize=4*s+'px';mt.style.marginLeft=1.5*s+'px';mo.style.display=PHOPEN?'none':'flex';if(guiImgs.money&&mi.src!==guiImgs.money.src)mi.src=guiImgs.money.src}
+  const px0=GM+FRW+GGAP+(GCOL-36)/2;mo.style.left=px0*s+'px';mo.style.width=36*s+'px';mo.style.justifyContent='center';mo.style.top=(GM+GBTN+GBG+PHS.c.h+3)*s+'px';mi.style.width=13*s+'px';mi.style.height=9*s+'px';mt.style.fontSize=4*s+'px';mt.style.marginLeft=1.5*s+'px';mo.style.display=PHOPEN?'none':'flex';if(guiImgs.money&&mi.src!==guiImgs.money.src)mi.src=guiImgs.money.src;
+  if(TOUCH&&!document.body.classList.contains('padmode')&&MLAY){const bot=(MLAY.vh-MLAY.top)/s,y=Math.max(GM+FRH-2,(GM+FRH+bot)/2-4.5);mo.style.left=(GM+FRW/2-18)*s+'px';mo.style.top=y*s+'px';mo.style.display='flex'}} // touch with the on-screen buttons: centred under the game frame, halfway down to the screen's edge (also while the phone is open); a gamepad: under the phone
  el.style.left=(GM+FRW+GGAP+(GCOL-36)/2)*s+'px';el.style.top=(GM+GBTN+GBG)*s+'px';el.style.width=36*s+'px';el.style.height=L.h*s+'px';
  const im=guiImgs[PHOPEN?'pho':'phc'];if(im)el.querySelector('img').src=im.src;
  c.style.left=sx*s+'px';c.style.top=sy*s+'px';c.style.width=sw*s+'px';c.style.height=sh*s+'px';c.width=sw*SC;c.height=sh*SC;
@@ -168,7 +169,7 @@ function layoutTouch(vw,vh,IN){ // joystick left, buttons right, all over the sc
  pos('jump',.72,.95,1.4);pos('use',2.3,1.25,1.35);pos('skate',.9,2.55,1);pos('drop',2.15,2.85,.82);
  // markers: two small buttons in the top left corner (set marker, and to the marker only when this location has one)
  const MS=.72*u,mT=m+IN.t;for(const [id,i] of [['mark',0],['tp',1]]){const b=B(id);put(b,px(mL+i*(MS+m*.6)),px(mT),'auto','auto',MS);const im=b.querySelector('img');im.style.width=px(MS*.36);im.style.height=px(MS*.36*9/7)}}
-let fitDone=false,ROT=false; // ROT: touch screen held upright, the whole game is turned a quarter so it plays like in landscape
+let fitDone=false,ROT=false,MLAY=null; // MLAY: where the picture sits on the screen (for the money on touch screens) // ROT: touch screen held upright, the whole game is turned a quarter so it plays like in landscape
 function fit(){
  if(fitDone&&document.activeElement&&document.activeElement.tagName==='INPUT')return; // typing (the on-screen keyboard shrinks the viewport): the picture stays as it is
  if(fitDone&&TOUCH&&CHATOPEN)return; // the same while the chat is open on a touch screen (its keyboard would turn the game); fitted again when it closes
@@ -183,7 +184,7 @@ function fit(){
  place(E('btn-chat'),GM+FRW+GGAP,GM,GBTN,GBTN);place(E('btn-opt'),GM+FRW+GGAP+GBTN+GIG,GM,GBTN,GBTN);placePhone(); // the right column (GCOL): chat and options side by side, the phone under them
  const h=E('hud');if(DEBUG){h.style.display='flex';place(h,GM,GM+FRH+2,FRW,GHUD);h.style.fontSize=Math.max(10,Math.min(28,s*4.2))+'px'}else h.style.display='none';
  layoutTouch(vw,vh,IN);
- ui.style.left=IN.l+Math.round((aw-stageW*s)/2*dpr)/dpr+'px';ui.style.top=IN.t+Math.round((ah-stageH*s)/2*dpr)/dpr+'px'; // the picture starts on a whole device pixel
+ ui.style.left=IN.l+Math.round((aw-stageW*s)/2*dpr)/dpr+'px';ui.style.top=IN.t+Math.round((ah-stageH*s)/2*dpr)/dpr+'px';MLAY={vh:vh-IN.b,top:IN.t+Math.round((ah-stageH*s)/2*dpr)/dpr};placePhone(); // the picture starts on a whole device pixel
  const rr=E('rr');if(ROT){rr.style.width=vw+'px';rr.style.height=vh+'px';rr.style.transformOrigin='0 0';rr.style.transform='translateX('+innerWidth+'px) rotate(90deg)'}else{rr.style.width=rr.style.height='100%';rr.style.transform=''} // everything was laid out for a landscape screen of vw x vh; held upright it is turned clockwise (game top = screen right)
  E('help').style.width=stageW*s+'px';
  {const fs=Math.max(1,Math.round(Math.max(1,Math.round(k/2))*2/3)),fb=Math.max(fs,Math.floor(k/2)),fq=Math.max(fb,Math.round(k*.6)),fn=Math.max(1,Math.round(k*.4)); // PixelFont is 8 pixels per em: every text size is a whole number of device pixels per font pixel (--f = 8 device px)
@@ -1222,7 +1223,9 @@ function stepOff(){ // riding, in the air (ollie, flip, spin, grab, a ramp launc
 // DROP IN: on foot on the deck behind a ramp's coping (up to DROPR px behind the lip, along the ramp) or on the upper half of the ramp itself (quarter pipes with a wall behind), Q puts the board's tail on the coping (state 'stall', kind 'drop',
 // facing into the ramp, nose up over it); you lean in and roll down the ramp (DROPSP + the slope) after DROPT s, or later if Q is still held (then when you let it go; 3 s at most), or at once with the arrow into the ramp or S. No points.
 const DROPR=10,DROPT=.3,DROPSP=75; // DROPSP: speed you roll in with (pushing tops out at 85), the slope adds to it
-function dropIn(){const q=Q.find(q=>{const lx=q.dir<0?q.x:q.x+qwd(q),dd=(P.x-lx)*q.dir;return dd>=-qwd(q)/2&&dd<=DROPR&&P.y>=q.y-2&&P.y<=q.y+qdp(q)+2});if(!q)return false;
+const dropFind=()=>Q.find(q=>{const lx=q.dir<0?q.x:q.x+qwd(q),dd=(P.x-lx)*q.dir;return dd>=-qwd(q)/2&&dd<=DROPR&&P.y>=q.y-2&&P.y<=q.y+qdp(q)+2}); // the ramp you would drop in on from here (on foot), or none
+let skLab='';function skateLabel(){if(!TOUCH)return;const t=P.walk&&P.state==='ground'&&!P.carry&&!trans&&dropFind()?'DROP IN':'SKATE';if(t!==skLab){skLab=t;$('tb-skate').textContent=t}} // touch: the SKATE button says DROP IN where Q would drop you in
+function dropIn(){const q=dropFind();if(!q)return false;
  const lx=q.dir<0?q.x:q.x+qwd(q),inw=-q.dir;
  P.walk=false;P.fakie=false;P.state='stall';P.stallQ=q;P.stall={kind:'drop',t:0};P.x=lx+inw*2;P.y=clamp(P.y,q.y+3,q.y+qdp(q)-3);P.z=QH;P.vx=P.vy=P.vz=0;
  P.dir={x:inw,y:0};P.face=inw;P.jump=null;P.flip=-1;P.spin=P.spinTarget=0;P.grabbing=false;P.ollieBuf=P.flipBuf=P.grindBuf=0;P.bob=0;hud();beep(250,.1,'square',.04,-60);return true}
@@ -2494,13 +2497,12 @@ function shopBuy(){if(shop.mode==='new'){charDone();return}
 const CLINES=[{k:'haircut',label:'HAIRCUT'},{k:'pants',label:'PANTS'},{k:'shirt',label:'SHIRT'},{k:'hat',label:'HAT'},{k:'board',label:'SKATEBOARD'}];
 const hasChar=()=>{try{return localStorage.getItem('skateChar')==='1'||!!localStorage.getItem('skateOutfit2')}catch(e){return true}};
 let charThen=null;
-// touch screens: its own screen (#newc, upright like the start screen): the part's name, the item's name, the skater big with that part lit up, LET'S GO!; swipe up / down = the part, left / right = the item
+// touch screens: its own screen (#newc, upright like the start screen): the part's name, the item's name, the skater big with that part in colour and the rest grey, LET'S GO!; swipe up / down = the part, left / right = the item
 function ncRender(){const L=CLINES[shop.row],r=ROWS.find(q=>q.k===L.k),v=OUT[L.k];$('nc-part').textContent=L.label;$('nc-name').textContent=(L.k==='haircut'?r.list[v].n:goodOf(L.k,v).name).toUpperCase()+'  '+(v+1)+'/'+r.list.length;
  const c=$('nc-cv'),g=c.getContext('2d');g.clearRect(0,0,28,28);g.imageSmoothingEnabled=false;const fr=PACK.BODY.A.walk_front[0];g.drawImage(fr,2,2); // body + the board in the hand
- const cat=L.k==='board'?'hand':L.k,ix=L.k==='hat'?v:v+1,im=(L.k==='hat'&&v===0)?null:PL[cat+'_Front_'+ix];if(!im)return;
- const m=mkc(24,24),mg=m.getContext('2d');mg.drawImage(im.f[0],0,0);let a;try{a=mg.getImageData(0,0,24,24).data}catch(e){return}const on=(x,y)=>x>=0&&y>=0&&x<24&&y<24&&a[(y*24+x)*4+3]>0;
- const d=g.getImageData(2,2,24,24),q=d.data;for(let y=0;y<24;y++)for(let x=0;x<24;x++){const i=(y*24+x)*4;if(q[i+3]&&!on(x,y)){q[i]*=.45;q[i+1]*=.45;q[i+2]*=.45}}g.putImageData(d,2,2); // the other parts dimmed
- g.fillStyle='#e8b300';for(let y=-1;y<25;y++)for(let x=-1;x<25;x++)if(!on(x,y)&&(on(x-1,y)||on(x+1,y)||on(x,y-1)||on(x,y+1)))g.fillRect(x+2,y+2,1,1)} // and a gold line round it
+ const cat=L.k==='board'?'hand':L.k,ix=L.k==='hat'?v:v+1,im=(L.k==='hat'&&v===0)?null:PL[cat+'_Front_'+ix];
+ const m=mkc(24,24),mg=m.getContext('2d');if(im)mg.drawImage(im.f[0],0,0);let a;try{a=mg.getImageData(0,0,24,24).data}catch(e){return}const on=(x,y)=>x>=0&&y>=0&&x<24&&y<24&&a[(y*24+x)*4+3]>0;
+ const d=g.getImageData(2,2,24,24),q=d.data;for(let y=0;y<24;y++)for(let x=0;x<24;x++){const i=(y*24+x)*4;if(q[i+3]&&!on(x,y)){const l=.3*q[i]+.59*q[i+1]+.11*q[i+2];q[i]=q[i+1]=q[i+2]=l}}g.putImageData(d,2,2)} // the part in its colours, the rest grey
 {let sx=0,sy=0,sid=null;const el=$('newc');
  el.addEventListener('pointerdown',e=>{if(e.target.id==='nc-go')return;sid=e.pointerId;sx=e.clientX;sy=e.clientY});
  el.addEventListener('pointerup',e=>{if(e.pointerId!==sid)return;sid=null;const dx=e.clientX-sx,dy=e.clientY-sy,m=Math.max(Math.abs(dx),Math.abs(dy));if(m<25||shop.mode!=='new')return;
@@ -2573,7 +2575,7 @@ function optRender(){OPR=optRows();if(OPT.row>=OPR.length||!selectable(OPR[OPT.r
   if(selectable(r))d.addEventListener('click',e=>{OPT.row=i;const a=e.target.closest('.op-arr');if(a)optStep(i,+a.dataset.d);else optActivate()});l.appendChild(d)});
  const s=l.children[OPT.row];if(s&&s.scrollIntoView)s.scrollIntoView({block:'nearest'});
  $('op-foot').innerHTML=TOUCH&&!(OPT.input==='pad'&&GP.on)?'TAP &lt; &gt; TO CHANGE':OPT.input==='pad'&&GP.on?'D-PAD choose &middot; '+padName(0)+' set &middot; '+padName(1)+' close':'&uarr;&darr; choose &middot; &larr;&rarr; change &middot; ENTER set key &middot; ESC close'}
-function padMode(){document.body.classList.toggle('padmode',TOUCH&&OPT.input==='pad')} // a touch screen with GAMEPAD chosen hides the on-screen controls
+function padMode(){document.body.classList.toggle('padmode',TOUCH&&OPT.input==='pad');try{placePhone()}catch(e){}} // a touch screen with GAMEPAD chosen hides the on-screen controls
 function optStep(i,d){const r=OPR[i];if(!r||(r.t!=='cycle'&&r.t!=='slider'))return;try{if(r.t==='cycle')r.step(d);else setVol(r.k,Math.max(0,Math.min(10,VOL[r.k]+d)))}finally{optRender()}beep(380,.04,'square',.03,60)} // the row shows its new value even if something after the change fails
 function optActivate(){const r=OPR[OPT.row];if(!r)return;if(r.t==='bind'){REB={dev:r.dev,a:r.a,t:performance.now()};GP.prev=[];beep(520,.05,'square',.03,0);optRender()}else if(r.t==='button'){r.run();beep(300,.08,'square',.03,-60);optRender()}else optStep(OPT.row,1)}
 function optNav(n){if(REB)return;if(n==='up'||n==='down'){const s=n==='down'?1:-1;let i=OPT.row;for(let k=0;k<OPR.length;k++){i=(i+s+OPR.length)%OPR.length;if(selectable(OPR[i]))break}OPT.row=i;beep(380,.04,'square',.03,60);optRender()}else optStep(OPT.row,n==='right'?1:-1)}
@@ -2741,7 +2743,7 @@ function touchMode(){if(!TOUCH)return;const ic=(hasBall()||itemStates())?itemIco
  else if(rafN>1&&(++rafK%rafN)){requestAnimationFrame(loop);return}
  const dt=Math.min(.033,(t-last)/1000);last=t;
  
- const p0=PERF?performance.now():0;padPoll();if(!shop.open&&!trans)update(dt);netTick(dt);const p1=PERF?performance.now():0;draw();filterPass();
+ const p0=PERF?performance.now():0;padPoll();if(!shop.open&&!trans)update(dt);skateLabel();netTick(dt);const p1=PERF?performance.now():0;draw();filterPass();
  if(PERF){const p2=performance.now();PF.n++;PF.u+=p1-p0;PF.d+=p2-p1;if(p2-p0>PF.w)PF.w=p2-p0;if(p2-PF.t>3000){window.__perf={fps:PF.n/((p2-PF.t)/1000),update:PF.u/PF.n,draw:PF.d/PF.n,worst:PF.w,RS,SC};console.log('[perf] '+__perf.fps.toFixed(0)+' fps, update '+__perf.update.toFixed(2)+' ms, draw '+__perf.draw.toFixed(2)+' ms, worst frame '+PF.w.toFixed(1)+' ms, RS '+RS+', SC '+SC);PF.n=PF.u=PF.d=PF.w=0;PF.t=p2}}
  requestAnimationFrame(loop)})(last);
 if(MP)showJoin();
