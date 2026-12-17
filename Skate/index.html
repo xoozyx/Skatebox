@@ -1976,7 +1976,8 @@ function tvUpdate(cx,cy){const r=LOC.tv;if(r&&r.src)scrLoad(r.src);const v=r&&lo
  if(want&&(!TVS.el||TVS.key!==v.key)){if(TVS.el)TVS.el.remove();const d=document.createElement('div');d.id='tv';const f=document.createElement('iframe');f.src=v.src;
   f.allow='autoplay; encrypted-media';f.referrerPolicy='strict-origin-when-cross-origin';f.title='TV';f.tabIndex=-1;d.appendChild(f);$('wrap').insertBefore(d,$('wrap').firstChild);TVS.el=d;TVS.fr=f;TVS.vol=-1;TVS.ready=0;TVS.key=v.key;TVS.lt=0}
  if(!want&&TVS.el){TVS.el.remove();TVS.el=TVS.fr=null;TVS.key=''}
- if(!TVS.el)return;const d=TVS.el,W=r.w*CS,H=r.h*CS;d.style.display='block';d.style.left=((r.x-cx)*CS)+'px';d.style.top=((r.y-cy)*CS)+'px';d.style.width=W+'px';d.style.height=H+'px';
+ if(!TVS.el)return;const d=TVS.el,W=r.w*CS,H=r.h*CS,L0=(r.x-cx)*CS,T0=(r.y-cy)*CS;d.style.display='block';d.style.left=L0+'px';d.style.top=T0+'px';d.style.width=W+'px';d.style.height=H+'px';
+ d.style.clipPath='inset('+Math.max(0,-T0)+'px '+Math.max(0,L0+W-VW*CS)+'px '+Math.max(0,T0+H-VH*CS)+'px '+Math.max(0,-L0)+'px)'; // only the part inside the game view (the camera can show half the screen; the rest must not stick out over the frame)
  const f=TVS.fr,fw=Math.max(W,H*16/9),fh=fw*9/16;f.style.width=fw+'px';f.style.height=fh+'px';f.style.left=((W-fw)/2)+'px';f.style.top=((H-fh)/2)+'px'; // 16:9, cropped to the screen
  const now=performance.now();if(now-TVS.lt>1000){TVS.lt=now;try{f.contentWindow.postMessage(JSON.stringify({event:'listening',id:'tv',channel:'widget'}),'*')}catch(e){}} // ask the player for its news (state, duration)
  if(now-TVS.vt>700&&P){TVS.vt=now;if(now-(TVS.vr||0)>3000){TVS.vr=now;TVS.vol=-1} // every 3 s the sound is sent again anyway (a message to a player that was still loading is lost)
