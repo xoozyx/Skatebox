@@ -1,0 +1,11 @@
+Beer 01
+Beer
+5
+
+Cider 01
+Cider
+7
+
+Wine 03
+Red wine
+12
