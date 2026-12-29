@@ -1,0 +1,11 @@
+Tag on walls
+100$
+5
+
+Throw bottle at someone
+150$
+10
+
+Throw 3 snowballs at guard in 1 minute
+25$
+2.5
